@@ -41,9 +41,9 @@ Shows the detail view of a single booking: the guest's name, email, answers to i
 
 #### `PublicBookingPage` — `features/booking/PublicBookingPage.tsx` · Route: `/:orgSlug/:username/:meetingSlug` · Public
 
-The guest-facing booking flow. No login required. The URL encodes all the context needed to identify the meeting type: the organization slug, the host's username, and the meeting type slug. The page fetches the host's availability for a given date range, renders a time-slot picker, collects the guest's name, email, and answers to intake questions, and submits `POST /api/v1/bookings`.
+The patient-facing booking flow. No login required. The URL encodes all the context needed to identify the appointment type: the organization slug, the healthcare provider's username, and the appointment type slug. The page fetches the healthcare provider's availability for a given date range, renders a time-slot picker, collects the patient's name, email, and answers to intake questions, and submits `POST /api/v1/bookings`.
 
-This route is the only externally shareable URL — hosts send it to guests. It is intentionally decoupled from the authenticated dashboard so guests never need an account.
+This route is the only externally shareable URL — healthcare providers send it to patients. It is intentionally decoupled from the authenticated dashboard so patients never need an account.
 
 #### `SubscriptionExpiredPage` — `features/subscription/SubscriptionExpiredPage.tsx` · Route: `/subscription-required` · Public
 
@@ -63,7 +63,7 @@ It is important to understand what this component does and does not do: it provi
 
 ### Router — `App.tsx`
 
-Defines the full client-side route tree using React Router v6. Routes are split into two groups: public routes (LoginPage, CallbackPage) are eagerly bundled so they load instantly, while authenticated and infrequently-visited routes (DashboardPage, BookingPage, etc.) are lazy-loaded with `React.lazy()` and wrapped in `Suspense`. This keeps the initial bundle small for guest users who only visit the public booking page.
+Defines the full client-side route tree using React Router v6. Routes are split into two groups: public routes (LoginPage, CallbackPage) are eagerly bundled so they load instantly, while authenticated and infrequently-visited routes (DashboardPage, BookingPage, etc.) are lazy-loaded with `React.lazy()` and wrapped in `Suspense`. This keeps the initial bundle small for patients who only visit the public booking page.
 
 ---
 
@@ -196,7 +196,7 @@ These interfaces in `domain/ports/outbound/` define what the use cases need from
 - **`BookingRepository`** — persistence: find by ID/idempotency key, insert, update status
 - **`EventPublisher`** — writes a domain event to the outbox table within the current transaction
 - **`RealtimePublisher`** — sends a lightweight signal to Redis after a booking changes, triggering SSE push to connected browsers
-- **`EmailDispatcher`** — sends confirmation or cancellation emails to guest and host
+- **`EmailDispatcher`** — sends confirmation or cancellation emails to patient and healthcare provider
 - **`CalendarProvider`** — syncs bookings to Google Calendar or Outlook (currently a no-op stub)
 - **`MeetingProvider`** — generates video meeting links (Zoom, Google Meet, etc.) — currently a no-op stub
 - **`TokenVault`** — encrypts and decrypts OAuth tokens for calendar provider integrations
@@ -206,7 +206,7 @@ These interfaces in `domain/ports/outbound/` define what the use cases need from
 
 The most critical use case in the system. It:
 1. Checks for an existing booking with the same `idempotency_key` and returns it early if found
-2. Validates the host exists and the meeting type belongs to the org
+2. Validates the healthcare provider exists and the appointment type belongs to the org
 3. Calls `BookingRepository.save()` and `EventPublisher.publish()` in the same transaction
 4. Returns the created booking
 
@@ -266,15 +266,15 @@ The aggregate representing a bookable meeting template. Key fields: `slug` (URL-
 
 #### `CreateMeetingTypeUseCase` — `application/create-meeting-type.use-case.ts`
 
-Validates that the `slug` does not already exist in the organization, then inserts the meeting type together with its questions and options in a single transaction. Slug uniqueness is enforced both here (for a clear error message) and at the database level (unique index) to handle concurrent creation races.
+Validates that the `slug` does not already exist in the organization, then inserts the appointment type together with its questions and options in a single transaction. Slug uniqueness is enforced both here (for a clear error message) and at the database level (unique index) to handle concurrent creation races.
 
 #### `UpdateMeetingTypeUseCase` — `application/update-meeting-type.use-case.ts`
 
-Accepts a partial update. Validates that the caller owns the meeting type (or is an org ADMIN), then applies the changes. If questions are included in the update, it replaces them entirely (delete-and-reinsert) rather than diffing, because question ordering makes partial merges complex and error-prone.
+Accepts a partial update. Validates that the caller owns the appointment type (or is an org ADMIN), then applies the changes. If questions are included in the update, it replaces them entirely (delete-and-reinsert) rather than diffing, because question ordering makes partial merges complex and error-prone.
 
 #### `ArchiveMeetingTypeUseCase` — `application/archive-meeting-type.use-case.ts`
 
-Soft-deletes a meeting type by setting `isActive = false`. Archived meeting types no longer appear in the public booking URL and cannot receive new bookings, but historical bookings referencing them are preserved for audit purposes.
+Soft-deletes an appointment type by setting `isActive = false`. Archived appointment types no longer appear in the public booking URL and cannot receive new bookings, but historical bookings referencing them are preserved for audit purposes.
 
 #### `PrismaMeetingTypeRepository` — `infrastructure/persistence/prisma-meeting-type.repository.ts`
 
@@ -290,7 +290,7 @@ Standard CRUD controller. Validates incoming requests with Zod schemas that mirr
 
 #### `Organization` — `domain/model/organization.ts`
 
-The tenant root aggregate. Every resource in DHP (users, bookings, meeting types) belongs to exactly one organization. The `slug` is chosen at creation time and appears in public booking URLs — it cannot be changed after creation to avoid breaking existing links. The subscription fields (`status`, `expiresAt`, `billingProviderCustomerId`) are updated by the billing webhook handler when payment events arrive.
+The tenant root aggregate. Every resource in DHP (users, bookings, appointment types) belongs to exactly one organization. The `slug` is chosen at creation time and appears in public booking URLs — it cannot be changed after creation to avoid breaking existing links. The subscription fields (`status`, `expiresAt`, `billingProviderCustomerId`) are updated by the billing webhook handler when payment events arrive.
 
 #### `OrgMember` — `domain/model/membership.ts`
 
@@ -332,7 +332,7 @@ Exposes organization management endpoints. Uses the `/me` convention (e.g., `GET
 
 A pure function (no I/O) that computes open booking windows. Given a list of `AvailabilityRule` records (recurring weekly slots), a list of `AvailabilityOverride` records (date-specific exceptions), and a list of already-booked intervals, it returns the set of free time windows for a given date range.
 
-The algorithm: for each requested date, find the applicable rules for that day-of-week, apply any override for that specific date (override wins), convert to absolute timestamps in the host's timezone, then subtract the booked intervals. The result is a list of open slots at the meeting type's configured duration.
+The algorithm: for each requested date, find the applicable rules for that day-of-week, apply any override for that specific date (override wins), convert to absolute timestamps in the healthcare provider's timezone, then subtract the booked intervals. The result is a list of open slots at the appointment type's configured duration.
 
 This is the most tested component in the codebase (`domain/model/__tests__/availability-engine.test.ts`) because it is pure logic with no external dependencies — every edge case (midnight-spanning slots, DST transitions, fully-booked days, override-closed days) is verified with fast unit tests.
 
@@ -472,7 +472,7 @@ FastAPI middleware that validates the `Authorization: Bearer <service_token>` he
 
 Two endpoints:
 - `POST /parse-intent` — accepts a free-text scheduling request and returns a structured `SchedulingIntent`
-- `POST /suggest-slots` — given a `SchedulingIntent` and the host's available windows, returns ranked slot suggestions
+- `POST /suggest-slots` — given a `SchedulingIntent` and the healthcare provider's available windows, returns ranked slot suggestions
 
 Both endpoints delegate to application-layer use cases and return structured JSON responses. They are documented with FastAPI's automatic OpenAPI generation (separate from the Core API's Swagger).
 

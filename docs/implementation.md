@@ -77,7 +77,7 @@ Full server-side flow — the browser POSTs credentials and receives a JWT:
 | `BookingRepository` | Outbound | Persistence |
 | `EventPublisher` | Outbound | Writes to outbox (same tx) |
 | `RealtimePublisher` | Outbound | SSE notification (post-commit) |
-| `EmailDispatcher` | Outbound | Sends guest/host confirmation |
+| `EmailDispatcher` | Outbound | Sends patient/healthcare provider confirmation |
 | `CalendarProvider` | Outbound | Google Calendar / Outlook sync |
 | `MeetingProvider` | Outbound | Zoom / Google Meet link |
 | `TokenVault` | Outbound | AES-256 envelope encryption for OAuth tokens |
@@ -108,10 +108,10 @@ Any overlapping booking for the same host raises a constraint violation. The app
 
 ## Meeting Types Module
 
-Meeting types are templates an organization configures. Each type has:
+Appointment types are templates an organization configures. Each type has:
 - Duration, buffer before/after, min notice, max days in advance, max per day
 - Conferencing type (`google_meet | zoom | teams | webex | custom`)
-- Questions for guest intake (text, select, multiselect, checkbox), each with options
+- Questions for patient intake (text, select, multiselect, checkbox), each with options
 
 Questions and options are normalized into separate tables (`meeting_type_questions`, `meeting_type_question_options`) rather than stored as JSONB, so they can be queried and reordered without JSON parsing.
 

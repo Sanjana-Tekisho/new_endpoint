@@ -329,7 +329,7 @@ When a booking is created, certain fields from the meeting type template are cop
 
 ### Rationale
 
-Historical records must accurately reflect the state at the time of the event, not the current state of the template. If a host changes a meeting type from `ONLINE` to `IN_PERSON` after bookings have been made, existing bookings should still show the original appointment type. Snapshots insulate historical records from future template changes.
+Historical records must accurately reflect the state at the time of the event, not the current state of the template. If a healthcare provider changes an appointment type from `ONLINE` to `IN_PERSON` after bookings have been made, existing bookings should still show the original appointment type. Snapshots insulate historical records from future template changes.
 
 ### Implementation
 
