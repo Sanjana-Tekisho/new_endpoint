@@ -1,0 +1,33 @@
+import { pgTable, uuid, varchar, boolean, date, time, timestamp } from 'drizzle-orm/pg-core';
+
+const tstz = (col: string) => timestamp(col, { withTimezone: true, mode: 'date' });
+
+export const availability = pgTable('availability', {
+  id:                 uuid('id').primaryKey(),
+  doctorDepartmentId: uuid('doctor_department_id').notNull(),
+  date:               date('date', { mode: 'date' }).notNull(),
+  startTime:          time('start_time').notNull(),
+  endTime:            time('end_time').notNull(),
+  isAvailable:        boolean('is_available').notNull(),
+  createdAt:          tstz('created_at').notNull(),
+  createdBy:          uuid('created_by').notNull(),
+  updatedAt:          tstz('updated_at'),
+  updatedBy:          uuid('updated_by'),
+});
+
+export const booking = pgTable('booking', {
+  id:             uuid('id').primaryKey(),
+  patientId:      uuid('patient_id').notNull(),
+  availabilityId: uuid('availability_id').notNull(),
+  source:         varchar('source', { length: 10 })
+                    .$type<'voice_agent' | 'whatsapp' | 'chatbot' | 'web' | 'walk_in'>()
+                    .notNull(),
+  status:         boolean('status').notNull(),   // true = confirmed, false = cancelled
+  isVisited:      boolean('is_visited').notNull(),
+  concern:        varchar('concern',  { length: 255 }),
+  remarks:        varchar('remarks',  { length: 500 }),
+  createdAt:      tstz('created_at').notNull(),
+  createdBy:      uuid('created_by').notNull(),
+  updatedAt:      tstz('updated_at'),
+  updatedBy:      uuid('updated_by'),
+});

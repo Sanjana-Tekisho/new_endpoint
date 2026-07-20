@@ -1,7 +1,7 @@
 import { defineConfig } from 'drizzle-kit';
 
 export default defineConfig({
-  schema: './src/shared-kernel/infrastructure/persistence/drizzle/schema.ts',
+  schema: './src/shared-kernel/infrastructure/persistence/drizzle/schema/*.ts',
   out:    './drizzle',
   dialect: 'postgresql',
   dbCredentials: {
