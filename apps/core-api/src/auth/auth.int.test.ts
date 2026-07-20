@@ -1,9 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { Test } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Reflector } from '@nestjs/core';
-import { APP_GUARD } from '@nestjs/core';
 import { RbacGuard } from './infrastructure/rbac.guard.js';
 import { Controller, Get, Module } from '@nestjs/common';
 import { RequireRoles } from './infrastructure/rbac.guard.js';
@@ -29,22 +27,18 @@ class TestController {
   publicEndpoint() { return { ok: true }; }
 }
 
-@Module({ controllers: [TestController], providers: [Reflector, { provide: APP_GUARD, useClass: RbacGuard }] })
+@Module({ controllers: [TestController] })
 class TestModule {}
-
-function injectUser(app: INestApplication, principal: Principal) {
-  // Inject user via a middleware-like hook on the Fastify instance
-  (app as NestFastifyApplication).getInstance().addHook('onRequest', async (req) => {
-    (req as unknown as Record<string, unknown>).user = principal;
-  });
-}
 
 async function buildApp(principal: Principal): Promise<NestFastifyApplication> {
   const moduleRef = await Test.createTestingModule({ imports: [TestModule] }).compile();
   const app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
+  app.useGlobalGuards(new RbacGuard(new Reflector()));
+  app.getHttpAdapter().getInstance().addHook('onRequest', async (req: unknown) => {
+    (req as Record<string, unknown>)['user'] = principal;
+  });
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
-  injectUser(app, principal);
   return app;
 }
 

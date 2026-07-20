@@ -5,6 +5,7 @@ import { ok, err, SlotConflictError, NotFoundError } from '../../../shared-kerne
 import type { BookSlotUseCasePort } from '../../domain/ports/inbound/book-slot.use-case.js';
 import type { CancelBookingUseCasePort } from '../../domain/ports/inbound/cancel-booking.use-case.js';
 import type { RescheduleBookingUseCasePort } from '../../domain/ports/inbound/reschedule-booking.use-case.js';
+import type { BookingRepositoryPort } from '../../domain/ports/outbound/booking-repository.port.js';
 import type { Principal } from '../../../auth/domain/principal.js';
 import type { Booking } from '../../domain/model/booking.js';
 
@@ -17,8 +18,16 @@ function makeCancelBooking(): CancelBookingUseCasePort {
 function makeRescheduleBooking(): RescheduleBookingUseCasePort {
   return { execute: vi.fn().mockResolvedValue(ok(makeBooking())) };
 }
-function makePrisma() {
-  return { booking: { findMany: vi.fn().mockResolvedValue([]) } };
+function makeBookingRepo(): BookingRepositoryPort {
+  return {
+    findById: vi.fn(),
+    findByIdempotencyKey: vi.fn(),
+    findByHost: vi.fn(),
+    listByOrg: vi.fn().mockResolvedValue([]),
+    save: vi.fn(),
+    updateStatus: vi.fn(),
+    reschedule: vi.fn(),
+  } as unknown as BookingRepositoryPort;
 }
 
 function makeBooking(): Booking {
@@ -49,15 +58,15 @@ describe('BookingController — unit', () => {
   let bookSlot: BookSlotUseCasePort;
   let cancelBooking: CancelBookingUseCasePort;
   let rescheduleBooking: RescheduleBookingUseCasePort;
-  let prisma: ReturnType<typeof makePrisma>;
+  let bookingRepo: BookingRepositoryPort;
   let controller: BookingController;
 
   beforeEach(() => {
     bookSlot = makeBookSlot();
     cancelBooking = makeCancelBooking();
     rescheduleBooking = makeRescheduleBooking();
-    prisma = makePrisma();
-    controller = new BookingController(bookSlot, cancelBooking, rescheduleBooking, prisma as never);
+    bookingRepo = makeBookingRepo();
+    controller = new BookingController(bookSlot, cancelBooking, rescheduleBooking, bookingRepo);
   });
 
   // ── create ─────────────────────────────────────────────────────────────────
@@ -106,27 +115,27 @@ describe('BookingController — unit', () => {
   // ── list ───────────────────────────────────────────────────────────────────
   describe('list', () => {
     it('lists bookings for org', async () => {
-      prisma.booking.findMany.mockResolvedValue([makeBooking()]);
+      vi.mocked(bookingRepo.listByOrg).mockResolvedValue([makeBooking()]);
       const result = await controller.list(makeReq() as never, {});
       expect(Array.isArray(result)).toBe(true);
-      expect(prisma.booking.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: expect.objectContaining({ organizationId: 'org-1' }) })
+      expect(bookingRepo.listByOrg).toHaveBeenCalledWith(
+        expect.objectContaining({ organizationId: 'org-1' })
       );
     });
 
     it('filters by hostId when provided', async () => {
-      prisma.booking.findMany.mockResolvedValue([]);
+      vi.mocked(bookingRepo.listByOrg).mockResolvedValue([]);
       await controller.list(makeReq() as never, { hostId: '00000000-0000-0000-0000-000000000001' });
-      expect(prisma.booking.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: expect.objectContaining({ hostId: '00000000-0000-0000-0000-000000000001' }) })
+      expect(bookingRepo.listByOrg).toHaveBeenCalledWith(
+        expect.objectContaining({ hostId: '00000000-0000-0000-0000-000000000001' })
       );
     });
 
     it('filters by status when provided', async () => {
-      prisma.booking.findMany.mockResolvedValue([]);
+      vi.mocked(bookingRepo.listByOrg).mockResolvedValue([]);
       await controller.list(makeReq() as never, { status: 'CONFIRMED' });
-      expect(prisma.booking.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: expect.objectContaining({ status: 'CONFIRMED' }) })
+      expect(bookingRepo.listByOrg).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 'CONFIRMED' })
       );
     });
   });

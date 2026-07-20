@@ -2,8 +2,10 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { Test } from '@nestjs/testing';
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Reflector } from '@nestjs/core';
+import { Module } from '@nestjs/common';
 import { RbacGuard } from '../auth/infrastructure/rbac.guard.js';
-import { SchedulingModule } from './scheduling.module.js';
+import { AvailabilityController } from './infrastructure/http/availability.controller.js';
+import { AvailabilityScheduleController } from './infrastructure/http/availability-schedule.controller.js';
 import { AVAILABILITY_REPOSITORY_PORT } from './domain/ports/outbound/availability-repository.port.js';
 import { ok, err, NotFoundError } from '../shared-kernel/domain/result.js';
 import type { Principal } from '../auth/domain/principal.js';
@@ -26,17 +28,21 @@ const mockRepo = {
   deleteOverride: async (id: string) => id === 'ov1' ? ok(undefined) : err(new NotFoundError('Override', id)),
 };
 
+@Module({
+  controllers: [AvailabilityController, AvailabilityScheduleController],
+  providers: [{ provide: AVAILABILITY_REPOSITORY_PORT, useValue: mockRepo }],
+})
+class AvailabilityTestModule {}
+
 async function buildApp(principal: Principal): Promise<NestFastifyApplication> {
-  const moduleRef = await Test.createTestingModule({ imports: [SchedulingModule] })
-    .overrideProvider(AVAILABILITY_REPOSITORY_PORT).useValue(mockRepo)
-    .compile();
+  const moduleRef = await Test.createTestingModule({ imports: [AvailabilityTestModule] }).compile();
   const app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
   app.useGlobalGuards(new RbacGuard(new Reflector()));
-  await app.init();
-  await app.getHttpAdapter().getInstance().ready();
   app.getHttpAdapter().getInstance().addHook('onRequest', async (req: unknown) => {
     (req as Record<string, unknown>)['user'] = principal;
   });
+  await app.init();
+  await app.getHttpAdapter().getInstance().ready();
   return app;
 }
 

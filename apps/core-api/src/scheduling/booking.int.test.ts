@@ -8,7 +8,7 @@ import { BOOK_SLOT_USE_CASE } from './domain/ports/inbound/book-slot.use-case.js
 import { CANCEL_BOOKING_USE_CASE } from './domain/ports/inbound/cancel-booking.use-case.js';
 import { RESCHEDULE_BOOKING_USE_CASE } from './domain/ports/inbound/reschedule-booking.use-case.js';
 import { ok, err, SlotConflictError, NotFoundError } from '../shared-kernel/domain/result.js';
-import { PrismaService } from '../shared-kernel/infrastructure/persistence/prisma.service.js';
+import { BOOKING_REPOSITORY_PORT } from './domain/ports/outbound/booking-repository.port.js';
 import type { Principal } from '../auth/domain/principal.js';
 import { Module } from '@nestjs/common';
 import supertest from 'supertest';
@@ -32,7 +32,15 @@ const mockRescheduleBooking = {
     return err(new NotFoundError('Booking', cmd.bookingId));
   }
 };
-const mockPrisma = { booking: { findMany: async () => [mockBooking] } };
+const mockBookingRepo = {
+  findById: async () => null,
+  findByIdempotencyKey: async () => null,
+  findByHost: async () => [],
+  listByOrg: async () => [mockBooking],
+  save: async () => ok(mockBooking),
+  updateStatus: async () => ok(mockBooking),
+  reschedule: async () => ok(mockBooking),
+};
 
 @Module({
   controllers: [BookingController],
@@ -40,7 +48,7 @@ const mockPrisma = { booking: { findMany: async () => [mockBooking] } };
     { provide: BOOK_SLOT_USE_CASE, useValue: mockBookSlot },
     { provide: CANCEL_BOOKING_USE_CASE, useValue: mockCancelBooking },
     { provide: RESCHEDULE_BOOKING_USE_CASE, useValue: mockRescheduleBooking },
-    { provide: PrismaService, useValue: mockPrisma },
+    { provide: BOOKING_REPOSITORY_PORT, useValue: mockBookingRepo },
   ],
 })
 class BookingTestModule {}
@@ -49,11 +57,11 @@ async function buildApp(principal: Principal): Promise<NestFastifyApplication> {
   const moduleRef = await Test.createTestingModule({ imports: [BookingTestModule] }).compile();
   const app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
   app.useGlobalGuards(new RbacGuard(new Reflector()));
-  await app.init();
-  await app.getHttpAdapter().getInstance().ready();
   app.getHttpAdapter().getInstance().addHook('onRequest', async (req: unknown) => {
     (req as Record<string, unknown>)['user'] = principal;
   });
+  await app.init();
+  await app.getHttpAdapter().getInstance().ready();
   return app;
 }
 

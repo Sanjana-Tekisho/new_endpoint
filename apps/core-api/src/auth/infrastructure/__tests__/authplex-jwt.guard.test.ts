@@ -4,6 +4,7 @@ import { Reflector } from '@nestjs/core';
 import { AuthplexJwtGuard } from '../authplex-jwt.guard.js';
 import type { JwksCache } from '../jwks.cache.js';
 import type { MembershipResolver } from '../../application/membership-resolver.service.js';
+import type { DrizzleService } from '../../../shared-kernel/infrastructure/persistence/drizzle.service.js';
 
 // Deterministic stubs — no network, no wall-clock
 
@@ -32,12 +33,20 @@ const mockReflector = {
   getAllAndOverride: vi.fn().mockReturnValue(false), // not public by default
 } as unknown as Reflector;
 
+const mockDrizzle = {
+  withOrgContext: vi.fn().mockResolvedValue(undefined),
+} as unknown as DrizzleService;
+
 describe('AuthplexJwtGuard', () => {
   let guard: AuthplexJwtGuard;
 
   beforeEach(() => {
     vi.clearAllMocks();
-    guard = new AuthplexJwtGuard(mockJwksCache, mockMembershipResolver, mockReflector);
+    // Re-apply the default: not public. clearAllMocks() resets call history but not implementations;
+    // since "passes through @PublicEndpoint" sets mockReturnValue(true) permanently, we must
+    // explicitly restore false here so subsequent tests don't see isPublic=true.
+    vi.mocked(mockReflector.getAllAndOverride).mockReturnValue(false);
+    guard = new AuthplexJwtGuard(mockJwksCache, mockMembershipResolver, mockDrizzle, mockReflector);
   });
 
   it('passes through @PublicEndpoint() routes without a token', async () => {
