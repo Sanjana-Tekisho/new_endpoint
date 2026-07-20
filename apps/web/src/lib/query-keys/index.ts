@@ -32,7 +32,9 @@ export const queryKeys = {
   organizations: {
     all: ['organizations'] as const,
     admins: (id: string) => ['organizations', id, 'admins'] as const,
+    featureFlags: (id: string) => ['organizations', id, 'featureFlags'] as const,
   },
+  adminStats: ['adminStats'] as const,
   members: {
     all: ['members'] as const,
   },

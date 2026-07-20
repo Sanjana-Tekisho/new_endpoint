@@ -7,8 +7,8 @@ import { SubscriptionGuard } from './infrastructure/subscription.guard.js';
 import { MembershipResolver } from './application/membership-resolver.service.js';
 import { ProvisionUserUseCase } from './application/provision-user.use-case.js';
 import { AuthController } from './infrastructure/http/auth.controller.js';
-import { PrismaPrincipalRepository } from './infrastructure/persistence/prisma-principal.repository.js';
-import { PrismaAuthProvisionRepository } from './infrastructure/persistence/prisma-auth-provision.repository.js';
+import { DrizzlePrincipalRepository } from './infrastructure/persistence/drizzle-principal.repository.js';
+import { DrizzleAuthProvisionRepository } from './infrastructure/persistence/drizzle-auth-provision.repository.js';
 import { PRINCIPAL_REPOSITORY_PORT } from './domain/ports/outbound/principal-repository.port.js';
 import { AUTH_PROVISION_PORT } from './domain/ports/outbound/auth-provision.port.js';
 
@@ -18,8 +18,8 @@ import { AUTH_PROVISION_PORT } from './domain/ports/outbound/auth-provision.port
     JwksCache,
     MembershipResolver,
     ProvisionUserUseCase,
-    { provide: PRINCIPAL_REPOSITORY_PORT, useClass: PrismaPrincipalRepository },
-    { provide: AUTH_PROVISION_PORT, useClass: PrismaAuthProvisionRepository },
+    { provide: PRINCIPAL_REPOSITORY_PORT, useClass: DrizzlePrincipalRepository },
+    { provide: AUTH_PROVISION_PORT, useClass: DrizzleAuthProvisionRepository },
     // Register guards globally via APP_GUARD — order matters:
     // 1. JWT guard runs first (sets req.user)
     // 2. RBAC guard runs second (checks req.user.role)

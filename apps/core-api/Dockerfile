@@ -3,9 +3,8 @@ FROM node:22-alpine AS build
 WORKDIR /app
 COPY . .
 RUN corepack enable && pnpm install --frozen-lockfile && npm install -g @nestjs/cli@10
-RUN pnpm --filter @slotq/types build
-RUN cd apps/core-api && node_modules/.bin/prisma generate
-RUN pnpm --filter @slotq/core-api build
+RUN pnpm --filter @dhp/types build
+RUN pnpm --filter @dhp/core-api build
 
 # ── runtime: lean production image ───────────────────────────────────────────
 FROM node:22-alpine AS runtime

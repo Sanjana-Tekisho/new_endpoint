@@ -81,8 +81,9 @@ export function AppLayout(): React.ReactElement {
   const navItems: NavItem[] = (() => {
     if (role === 'SUPER_ADMIN') {
       return [
-        { to: '/super-admin/dashboard', label: 'Dashboard', icon: <HomeIcon /> },
-        { to: '/super-admin/organizations', label: 'Organizations', icon: <OrgIcon /> },
+        { to: '/super-admin/dashboard',      label: 'Dashboard',      icon: <HomeIcon /> },
+        { to: '/super-admin/organizations',   label: 'Organizations',  icon: <OrgIcon /> },
+        { to: '/super-admin/feature-flags',   label: 'Feature Flags',  icon: <FlagIcon /> },
       ];
     }
     if (role === 'ADMIN') {
@@ -115,9 +116,9 @@ export function AppLayout(): React.ReactElement {
         {/* Logo */}
         <div className="px-6 py-5 border-b border-slate-700">
           <span className="text-xl font-bold text-white tracking-tight">
-            Slot<span className="text-blue-400">Q</span>
+            DH<span className="text-blue-400">P</span>
           </span>
-          <p className="text-xs text-slate-400 mt-0.5">Hospital Scheduling</p>
+          <p className="text-xs text-slate-400 mt-0.5">Digital Healthcare Platform</p>
         </div>
 
         {/* Navigation */}

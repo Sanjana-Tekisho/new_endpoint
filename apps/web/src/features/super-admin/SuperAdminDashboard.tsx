@@ -1,7 +1,7 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { queryKeys } from '../../lib/query-keys/index.js';
-import { listOrganizations, type OrgDto } from '../../lib/api/organizations.js';
+import { getAdminStats, listOrganizations, type OrgDto } from '../../lib/api/organizations.js';
 import { StatCard } from '../../components/ui/StatCard.js';
 import { Card } from '../../components/ui/Card.js';
 import { Badge } from '../../components/ui/Badge.js';
@@ -16,12 +16,15 @@ function subscriptionBadgeVariant(status: string): BadgeVariant {
 }
 
 export default function SuperAdminDashboard(): React.ReactElement {
-  const { data: orgs = [], isLoading } = useQuery({
+  const { data: stats, isLoading: statsLoading } = useQuery({
+    queryKey: queryKeys.adminStats,
+    queryFn: getAdminStats,
+  });
+
+  const { data: orgs = [], isLoading: orgsLoading } = useQuery({
     queryKey: queryKeys.organizations.all,
     queryFn: listOrganizations,
   });
-
-  const activeOrgs = orgs.filter((o) => o.subscriptionStatus === 'ACTIVE').length;
 
   return (
     <div className="p-8">
@@ -30,11 +33,28 @@ export default function SuperAdminDashboard(): React.ReactElement {
         <p className="text-slate-500 mt-1">Super Admin Dashboard</p>
       </div>
 
-      <div className="grid grid-cols-4 gap-6 mb-8">
-        <StatCard label="Total Organizations" value={orgs.length} color="blue" />
-        <StatCard label="Active Organizations" value={activeOrgs} color="green" />
-        <StatCard label="Total Users" value="—" sub="Aggregate stat" color="amber" />
-        <StatCard label="Platform Revenue" value="—" sub="Placeholder" color="red" />
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-6 mb-8">
+        <StatCard
+          label="Total Organizations"
+          value={statsLoading ? '…' : (stats?.totalOrganizations ?? 0)}
+          color="blue"
+        />
+        <StatCard
+          label="Active Subscriptions"
+          value={statsLoading ? '…' : (stats?.activeSubscriptions ?? 0)}
+          color="green"
+        />
+        <StatCard
+          label="Total Users"
+          value={statsLoading ? '…' : (stats?.totalUsers ?? 0)}
+          color="amber"
+        />
+        <StatCard
+          label="Bookings This Month"
+          value={statsLoading ? '…' : (stats?.bookingsThisMonth ?? 0)}
+          sub={`${stats?.totalBookings ?? 0} total`}
+          color="red"
+        />
       </div>
 
       <Card title="Recent Organizations">
@@ -53,7 +73,7 @@ export default function SuperAdminDashboard(): React.ReactElement {
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-slate-100">
-              {isLoading ? (
+              {orgsLoading ? (
                 <tr>
                   <td colSpan={4} className="px-4 py-8 text-center text-slate-400">
                     Loading…
@@ -66,7 +86,7 @@ export default function SuperAdminDashboard(): React.ReactElement {
                   </td>
                 </tr>
               ) : (
-                orgs.slice(0, 10).map((org: OrgDto, i) => (
+                orgs.slice(0, 10).map((org: OrgDto, i: number) => (
                   <tr key={org.id} className={i % 2 === 0 ? 'bg-white' : 'bg-slate-50/50'}>
                     <td className="px-4 py-3 text-sm font-medium text-slate-800">{org.name}</td>
                     <td className="px-4 py-3 text-sm text-slate-500 font-mono">{org.slug}</td>

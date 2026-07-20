@@ -15,8 +15,8 @@
     "test:api": "vitest run --config vitest.api.config.ts",
     "db:migrate": "flyway -url=$FLYWAY_URL -user=$FLYWAY_USER -password=$FLYWAY_PASSWORD -locations=filesystem:../../migrations migrate",
     "db:validate": "flyway -url=$FLYWAY_URL -user=$FLYWAY_USER -password=$FLYWAY_PASSWORD -locations=filesystem:../../migrations validate",
-    "db:generate": "prisma generate",
-    "db:studio": "prisma studio"
+    "db:generate": "drizzle-kit generate",
+    "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
     "@fastify/static": "^7.0.4",
@@ -26,7 +26,8 @@
     "@nestjs/platform-fastify": "^10.4.0",
     "@nestjs/swagger": "^7.4.0",
     "@nestjs/throttler": "^6.2.0",
-    "@prisma/client": "^5.22.0",
+    "drizzle-orm": "^0.44.0",
+    "pg": "^8.13.0",
     "@sendgrid/mail": "^8.1.6",
     "@dhp/types": "workspace:*",
     "bullmq": "^5.13.0",
@@ -45,8 +46,9 @@
     "@nestjs/testing": "^10.4.0",
     "@types/luxon": "^3.4.2",
     "@types/node": "^22.0.0",
+    "@types/pg": "^8.11.0",
+    "drizzle-kit": "^0.31.0",
     "pino-pretty": "^13.0.0",
-    "prisma": "^5.22.0",
     "supertest": "^7.0.0",
     "testcontainers": "^10.13.0",
     "typescript": "^5.6.0",

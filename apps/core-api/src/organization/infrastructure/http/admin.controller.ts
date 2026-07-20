@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, HttpCode, HttpStatus, Inject } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Put, Body, Param, Query, HttpCode, HttpStatus, Inject } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { z } from 'zod';
 import { RequireRoles } from '../../../auth/infrastructure/rbac.guard.js';
@@ -10,6 +10,13 @@ import type { OrgMemberRepositoryPort } from '../../domain/ports/outbound/org-me
 import { ORG_MEMBER_REPOSITORY_PORT } from '../../domain/ports/outbound/org-member-repository.port.js';
 import type { CreateOrganizationUseCasePort } from '../../domain/ports/inbound/create-organization.use-case.js';
 import { CREATE_ORGANIZATION_USE_CASE } from '../../domain/ports/inbound/create-organization.use-case.js';
+import type { FeatureFlagRepositoryPort } from '../../domain/ports/outbound/feature-flag-repository.port.js';
+import { FEATURE_FLAG_REPOSITORY_PORT } from '../../domain/ports/outbound/feature-flag-repository.port.js';
+
+const UpsertFlagSchema = z.object({
+  enabled: z.boolean(),
+  payload: z.record(z.unknown()).optional().default({}),
+});
 
 const CreateOrgSchema = z.object({
   slug: z.string().min(2).max(48).regex(/^[a-z0-9-]+$/),
@@ -38,6 +45,7 @@ export class AdminController {
     @Inject(ORGANIZATION_REPOSITORY_PORT) private readonly orgRepo: OrganizationRepositoryPort,
     @Inject(ORG_MEMBER_REPOSITORY_PORT) private readonly membershipRepo: OrgMemberRepositoryPort,
     @Inject(CREATE_ORGANIZATION_USE_CASE) private readonly createOrg: CreateOrganizationUseCasePort,
+    @Inject(FEATURE_FLAG_REPOSITORY_PORT) private readonly flagRepo: FeatureFlagRepositoryPort,
   ) {}
 
   @Get('stats')
@@ -118,5 +126,27 @@ export class AdminController {
   async revokeAdmin(@Param('orgId') orgId: string, @Param('userId') userId: string): Promise<void> {
     const result = await this.membershipRepo.revokeAdmin(orgId, userId);
     if (!result.ok) throw mapDomainErrorToHttpException(result.error);
+  }
+
+  // ── Feature Flags (per-org, Super Admin) ──────────────────────────────────
+
+  @Get('organizations/:orgId/feature-flags')
+  @ApiOperation({ summary: 'List feature flags for an org (Super Admin)' })
+  async listOrgFlags(@Param('orgId') orgId: string): Promise<unknown> {
+    return this.flagRepo.listByOrg(orgId);
+  }
+
+  @Put('organizations/:orgId/feature-flags/:key')
+  @ApiOperation({ summary: 'Set feature flag for an org (Super Admin)' })
+  async upsertOrgFlag(
+    @Param('orgId') orgId: string,
+    @Param('key') key: string,
+    @Body() body: unknown,
+  ): Promise<unknown> {
+    const parsed = UpsertFlagSchema.safeParse(body);
+    if (!parsed.success) throw mapDomainErrorToHttpException({ code: 'VALIDATION_ERROR', message: 'Invalid payload' });
+    const result = await this.flagRepo.upsert(orgId, key, parsed.data.enabled, parsed.data.payload);
+    if (!result.ok) throw mapDomainErrorToHttpException(result.error);
+    return result.value;
   }
 }

@@ -10,7 +10,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { OrganizationModule } from './organization/organization.module.js';
 
 // ── Shared infrastructure ─────────────────────────────────────────────────────
-import { PrismaModule } from './shared-kernel/infrastructure/persistence/prisma.module.js';
+import { DrizzleModule } from './shared-kernel/infrastructure/persistence/drizzle.module.js';
 
 // ── HTTP controllers ──────────────────────────────────────────────────────────
 import { HealthController } from './health/health.controller.js';
@@ -37,7 +37,7 @@ import { HealthController } from './health/health.controller.js';
       },
     }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 60 }]),
-    PrismaModule,
+    DrizzleModule,
     SharedKernelModule,
     AuthModule,
     SchedulingModule,
