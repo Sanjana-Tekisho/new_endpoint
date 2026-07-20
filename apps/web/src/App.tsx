@@ -27,6 +27,9 @@ const SuperAdminDashboard = lazy(
 const OrganizationsPage = lazy(
   () => import('./features/super-admin/OrganizationsPage.js'),
 );
+const SuperAdminFeatureFlagsPage = lazy(
+  () => import('./features/super-admin/SuperAdminFeatureFlagsPage.js'),
+);
 
 // Org Admin pages
 const OrgAdminDashboard = lazy(
@@ -88,6 +91,7 @@ export function App(): React.ReactElement {
               <Route element={<RoleRoute allowedRoles={['SUPER_ADMIN']} />}>
                 <Route path="/super-admin/dashboard" element={<SuperAdminDashboard />} />
                 <Route path="/super-admin/organizations" element={<OrganizationsPage />} />
+                <Route path="/super-admin/feature-flags" element={<SuperAdminFeatureFlagsPage />} />
               </Route>
 
               {/* Org Admin */}

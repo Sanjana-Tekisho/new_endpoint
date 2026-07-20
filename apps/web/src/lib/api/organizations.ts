@@ -17,7 +17,17 @@ export interface OrgAdminDto {
   createdAt: string;
 }
 
-export const listOrganizations = () => api.get<OrgDto[]>('/admin/organizations');
+export interface AdminStats {
+  totalOrganizations: number;
+  totalUsers: number;
+  totalBookings: number;
+  activeSubscriptions: number;
+  bookingsThisMonth: number;
+}
+
+export const getAdminStats = () => api.get<AdminStats>('/admin/stats');
+export const listOrganizations = () =>
+  api.get<{ items: OrgDto[]; total: number }>('/admin/organizations').then((r) => r.items);
 export const createOrganization = (p: { name: string; slug: string }) =>
   api.post<OrgDto>('/admin/organizations', p);
 export const updateOrganization = (id: string, p: Partial<{ name: string }>) =>

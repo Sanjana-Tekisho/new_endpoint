@@ -28,9 +28,9 @@ import { UpdateMeetingTypeUseCase } from './application/update-meeting-type.use-
 import { ArchiveMeetingTypeUseCase } from './application/archive-meeting-type.use-case.js';
 
 // ── Infrastructure adapters ───────────────────────────────────────────────────
-import { PrismaBookingRepository } from './infrastructure/persistence/prisma-booking.repository.js';
-import { PrismaMeetingTypeRepository } from './infrastructure/persistence/prisma-meeting-type.repository.js';
-import { PrismaAvailabilityRepository } from './infrastructure/persistence/prisma-availability.repository.js';
+import { DrizzleBookingRepository } from './infrastructure/persistence/drizzle-booking.repository.js';
+import { DrizzleMeetingTypeRepository } from './infrastructure/persistence/drizzle-meeting-type.repository.js';
+import { DrizzleAvailabilityRepository } from './infrastructure/persistence/drizzle-availability.repository.js';
 import { OutboxEventPublisher } from './infrastructure/messaging/outbox-event-publisher.js';
 import { RedisProvider } from './infrastructure/messaging/redis.provider.js';
 import { RedisRealtimePublisher } from './infrastructure/messaging/redis-realtime-publisher.js';
@@ -51,7 +51,7 @@ import { AvailabilityScheduleController } from './infrastructure/http/availabili
     RedisProvider,
 
     // ── Booking outbound adapters ───────────────────────────────────────────
-    { provide: BOOKING_REPOSITORY_PORT, useClass: PrismaBookingRepository },
+    { provide: BOOKING_REPOSITORY_PORT, useClass: DrizzleBookingRepository },
     { provide: EVENT_PUBLISHER_PORT, useClass: OutboxEventPublisher },
     { provide: REALTIME_PUBLISHER_PORT, useClass: RedisRealtimePublisher },
     // TODO: swap LogEmailDispatcher → SesEmailDispatcher / SendGridEmailDispatcher
@@ -63,10 +63,10 @@ import { AvailabilityScheduleController } from './infrastructure/http/availabili
     { provide: TOKEN_VAULT_PORT, useClass: AesTokenVault },
 
     // ── Meeting Types outbound adapters ─────────────────────────────────────
-    { provide: MEETING_TYPE_REPOSITORY_PORT, useClass: PrismaMeetingTypeRepository },
+    { provide: MEETING_TYPE_REPOSITORY_PORT, useClass: DrizzleMeetingTypeRepository },
 
     // ── Availability outbound adapters ──────────────────────────────────────
-    { provide: AVAILABILITY_REPOSITORY_PORT, useClass: PrismaAvailabilityRepository },
+    { provide: AVAILABILITY_REPOSITORY_PORT, useClass: DrizzleAvailabilityRepository },
 
     // ── Booking use cases ───────────────────────────────────────────────────
     { provide: BOOK_SLOT_USE_CASE, useClass: BookSlotUseCase },
