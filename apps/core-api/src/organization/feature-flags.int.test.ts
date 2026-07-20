@@ -2,8 +2,9 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { Test } from '@nestjs/testing';
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Reflector } from '@nestjs/core';
+import { Module } from '@nestjs/common';
 import { RbacGuard } from '../auth/infrastructure/rbac.guard.js';
-import { OrganizationModule } from './organization.module.js';
+import { FeatureFlagsController } from './infrastructure/http/feature-flags.controller.js';
 import { FEATURE_FLAG_REPOSITORY_PORT } from './domain/ports/outbound/feature-flag-repository.port.js';
 import { ok, err, NotFoundError } from '../shared-kernel/domain/result.js';
 import type { Principal } from '../auth/domain/principal.js';
@@ -24,17 +25,21 @@ const mockRepo = {
   delete: async (_orgId: string, key: string) => key === 'existing' ? ok(undefined) : err(new NotFoundError('FeatureFlag', key)),
 };
 
+@Module({
+  controllers: [FeatureFlagsController],
+  providers: [{ provide: FEATURE_FLAG_REPOSITORY_PORT, useValue: mockRepo }],
+})
+class FeatureFlagsTestModule {}
+
 async function buildApp(principal: Principal): Promise<NestFastifyApplication> {
-  const moduleRef = await Test.createTestingModule({ imports: [OrganizationModule] })
-    .overrideProvider(FEATURE_FLAG_REPOSITORY_PORT).useValue(mockRepo)
-    .compile();
+  const moduleRef = await Test.createTestingModule({ imports: [FeatureFlagsTestModule] }).compile();
   const app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
   app.useGlobalGuards(new RbacGuard(new Reflector()));
-  await app.init();
-  await app.getHttpAdapter().getInstance().ready();
   app.getHttpAdapter().getInstance().addHook('onRequest', async (req: unknown) => {
     (req as Record<string, unknown>)['user'] = principal;
   });
+  await app.init();
+  await app.getHttpAdapter().getInstance().ready();
   return app;
 }
 

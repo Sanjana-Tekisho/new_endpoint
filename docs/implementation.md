@@ -10,7 +10,7 @@
 | `organization` | `src/organization/` | Org management, membership, invites |
 | `availability` | `src/availability/` | Weekly schedules, per-day overrides, slot querying |
 | `shared-kernel` | `src/shared-kernel/` | Result type, Clock port, IdGenerator port |
-| `infrastructure` | `src/infrastructure/` | PrismaService, system clock, UUID generator |
+| `infrastructure` | `src/infrastructure/` | DrizzleService, system clock, UUID generator |
 | `health` | `src/health/` | `/health` (liveness), `/readiness` (DB + Redis) |
 | `platform` | `src/platform/` | Super Admin org CRUD, Org Admin assignment, platform stats |
 | `feature-flags` | `src/feature-flags/` | Feature flag read/toggle per org (Org Admin only) |
@@ -191,26 +191,23 @@ npx @openapitools/openapi-generator-cli generate \
 2. Outbound port        src/<context>/domain/ports/<repo-or-service>.port.ts
 3. Inbound port         src/<context>/domain/ports/<use-case>.use-case.ts
 4. Use case impl        src/<context>/application/<use-case>.ts
-5. Adapter              src/<context>/infrastructure/persistence/<prisma-repo>.ts
+5. Adapter              src/<context>/infrastructure/persistence/drizzle-<entity>.repository.ts
 6. Controller + DTOs    src/<context>/infrastructure/http/<context>.controller.ts
 7. Wire DI              src/app.module.ts (or context module)
 8. Shared types         packages/types/src/<context>.types.ts
 9. Web feature          apps/web/src/features/<feature>/
 ```
 
-**Hard rule:** If you're importing `@nestjs/*`, `@prisma/client`, or any HTTP/IO library inside `domain/` or `application/`, the port boundary is drawn wrong. Move the import to `infrastructure/`.
+**Hard rule:** If you're importing `@nestjs/*`, `drizzle-orm`, or any HTTP/IO library inside `domain/` or `application/`, the port boundary is drawn wrong. Move the import to `infrastructure/`.
 
 ---
 
 ## Key Conventions
 
 ### Tenant Isolation
-Every repository query includes `where: { organizationId: principal.organizationId }`. PostgreSQL RLS policies are the backstop — a leaked query would still hit RLS and return empty rather than cross-tenant data.
+Every repository query filters by `organisation_id` (the acting user's org from `Principal.organizationId`). All writes include `created_by` set to the acting user's UUID.
 
-Multi-org users (e.g. doctors at multiple hospitals) have multiple `org_members` rows. The session carries a single `organizationId` chosen at login. All queries use that session-scoped org ID.
-
-### Enums
-All Prisma enums must carry `@@map("snake_case_pg_type")` to match the Flyway-created PostgreSQL types. Adding an enum without `@@map` will break `prisma generate` against the live schema.
+Multi-org users (e.g. doctors at multiple hospitals) have multiple `user_role` rows. The session carries a single `organizationId`. All queries use that session-scoped org ID.
 
 ### Migrations
 All schema changes go in `migrations/V{n}__{description}.sql`. Never edit an already-applied file — always add a new version. AuthPlex schema changes go in `authplex/internal/adapter/postgres/migrations/` as numbered SQL files (embedded in the Go binary at build time).
@@ -274,7 +271,7 @@ Routes (protected by `@RequireRoles('ADMIN')`):
 
 | Variable | Purpose |
 |---|---|
-| `DATABASE_URL` | Prisma connection string |
+| `DATABASE_URL` | PostgreSQL connection string (used by Drizzle ORM) |
 | `REDIS_URL` | BullMQ + real-time pub/sub |
 | `OIDC_ISSUER` | AuthPlex base URL (also JWT `iss` claim) |
 | `OIDC_AUDIENCE` | JWT `aud` claim — must match AuthPlex client_id |
