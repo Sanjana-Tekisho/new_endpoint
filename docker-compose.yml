@@ -111,7 +111,7 @@ services:
       REDIS_URL: redis://:dhp_redis_password@redis:6379
       NODE_ENV: production
       OIDC_ISSUER: ${OIDC_ISSUER:-http://host.docker.internal:8080}
-      OIDC_AUDIENCE: ${OIDC_AUDIENCE:-dhp-api}
+      OIDC_AUDIENCE: ${OIDC_AUDIENCE:-}
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-dhp-web}
       OIDC_JWKS_URI: ${OIDC_JWKS_URI:-http://host.docker.internal:8080/.well-known/jwks.json}
     ports:

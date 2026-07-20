@@ -53,6 +53,8 @@ It is built with Fastify (not Express) for lower latency and better throughput u
 
 The Core API also acts as the BFF (Backend-for-Frontend) for authentication. The browser posts credentials here; the API performs the full OIDC server-side flow with AuthPlex and returns an access token. The browser never contacts AuthPlex.
 
+Persistence is handled by **Drizzle ORM** against the initv2 DHP schema. The schema is defined in `apps/core-api/src/shared-kernel/infrastructure/persistence/drizzle/schema/` (split by domain) and is the authoritative TypeScript source of truth for all 17 tables.
+
 ### Notification Worker (Node.js + BullMQ)
 
 A background process with no HTTP server. It polls the `outbox` table in Postgres for pending events produced by the Core API and dispatches the corresponding side effects: confirmation emails, patient reminder emails, webhook deliveries to registered endpoints. It uses `SELECT ... FOR UPDATE SKIP LOCKED` so multiple worker instances can run safely without double-processing.
@@ -73,8 +75,8 @@ AuthPlex is swappable. The Core API's JWT guard validates any spec-compliant OID
 
 ### PostgreSQL 16 (port 5433)
 
-Single database (`dhp_dev`) with two logical schemas:
-- `public` — all DHP application tables, owned by Flyway migrations and Prisma
+Single database (`dhp`) with two logical schemas:
+- `public` — all DHP application tables (17 initv2 tables), owned by Flyway migrations
 - `authplex` — AuthPlex identity tables, owned by AuthPlex's embedded Go migrations
 
 Three PostgreSQL extensions are required and pre-created by `scripts/init-db.sql` before Flyway runs: `uuid-ossp` for UUID generation, `btree_gist` for the booking overlap constraint, and `vector` (pgvector) for AI embedding storage.
@@ -214,7 +216,7 @@ apps/core-api/src/<context>/
 │
 └── infrastructure/          ← adapters that implement the ports
     ├── http/                ← NestJS controllers + DTOs
-    ├── persistence/         ← Prisma repository adapters
+    ├── persistence/         ← Drizzle repository adapters (drizzle-*.repository.ts)
     └── <provider>/          ← email, calendar, meeting, queue adapters
 ```
 
@@ -232,62 +234,72 @@ A typical use case: validate input against domain rules → call outbound ports 
 
 ### Infrastructure layer
 
-Where all the I/O lives. NestJS controllers translate HTTP requests into use case inputs and use case outputs into HTTP responses. Prisma repository adapters implement the outbound persistence ports. Email, calendar, and meeting adapters implement their respective ports. The infrastructure layer is the only place that imports `@nestjs/*`, `@prisma/client`, ioredis, or any external SDK.
+Where all the I/O lives. NestJS controllers translate HTTP requests into use case inputs and use case outputs into HTTP responses. Drizzle repository adapters implement the outbound persistence ports. Email and messaging adapters implement their respective ports. The infrastructure layer is the only place that imports `@nestjs/*`, `drizzle-orm`, ioredis, or any external SDK.
 
 **The dependency rule:** arrows always point inward. `infrastructure` → `application` → `domain`. The domain never imports from application or infrastructure.
 
 ---
 
-## Database Layout
+## Database Layout (initv2 schema)
+
+17 tables in the `public` schema, versioned in `migrations/V3__dhp_schema.sql`.
 
 ```mermaid
 erDiagram
-    Organization ||--o{ OrgMember : "has members"
-    Organization ||--o{ MeetingType : owns
-    Organization ||--o{ Booking : owns
-    Organization ||--o{ AvailabilitySchedule : owns
-    Organization ||--o{ OrgFeature : "has features"
-    Organization ||--o{ UserRole : "scopes roles"
+    organisation ||--o{ user_role : "scopes"
+    organisation ||--o{ doctor_department : "employs"
+    organisation ||--o{ patient : "has"
+    organisation ||--o{ audit_header : "logs"
+    organisation ||--o{ template : "owns"
 
-    User ||--o{ OrgMember : "belongs via"
-    User ||--o{ MeetingType : "is owner"
-    User ||--o{ AvailabilitySchedule : "is owner"
-    User ||--o{ AvailabilityOverride : "is owner"
-    User ||--o{ UserRole : has
+    user ||--o{ user_role : "assigned via"
+    user ||--o{ doctor : "is"
 
-    OrgMember }o--|| Organization : "member of"
-    OrgMember }o--|| User : "member is"
+    role ||--o{ user_role : "assigned via"
+    role ||--o{ role_permission : "has"
 
-    MeetingType ||--o{ MeetingTypeQuestion : has
-    MeetingType ||--o{ Booking : "books from"
-    MeetingTypeQuestion ||--o{ MeetingTypeQuestionOption : has
+    permission ||--o{ role_permission : "granted by"
 
-    Booking ||--o{ BookingAnswer : has
-    Booking ||--o{ BookingAttendee : has
-    Booking ||--o{ BookingSeries : "part of"
-    Booking ||--o{ Outbox : "publishes via"
-    Booking ||--o{ ReminderJob : "schedules"
-    Booking ||--o{ NotificationAudit : "logged by"
-    Booking ||--o{ BookingToken : "accessed via"
+    doctor ||--o{ doctor_department : "placed in"
+    department ||--o{ doctor_department : "contains"
 
-    AvailabilitySchedule ||--o{ AvailabilityRule : has
+    doctor_department ||--o{ availability : "has slots"
 
-    Organization ||--o{ OAuthIntegration : has
-    Organization ||--o{ ApiKey : has
-    Organization ||--o{ WebhookEndpoint : has
-    WebhookEndpoint ||--o{ WebhookDelivery : logs
+    patient ||--o{ booking : "creates"
+    availability ||--o{ booking : "fills"
 
-    Role ||--o{ RolePermission : has
-    Permission ||--o{ RolePermission : "granted by"
-    Role ||--o{ UserRole : "assigned via"
+    booking ||--o{ chat_log : "logged in"
 
-    Feature ||--o{ OrgFeature : "enabled via"
+    audit_header ||--o{ audit_detail : "contains"
 
-    PlatformAdmin ||--o{ PlatformAdminAccessLog : "logs access"
-
-    RbacAudit }o--|| User : "audits"
-    AdminAudit }o--|| PlatformAdmin : "audits"
+    enquiry }o--o| patient : "linked to"
 ```
+
+### Entity explanations
+
+**organisation** is the top-level tenant. Every clinical entity belongs to an organisation. Carries branding (JSONB), contact details, and an `is_active` flag for soft-delete.
+
+**user** represents any person with a platform account — doctors, admins, patients. The OIDC `sub` claim from AuthPlex is used as the user `id`.
+
+**role / user_role** implement RBAC. A `user_role` row assigns a role to a user within an organisation. The `is_active` flag tracks current membership. Roles include `SUPER_ADMIN`, `ADMIN`, `MEMBER`.
+
+**permission / role_permission** define granular access control. A `permission` has a `feature` name and an `operation` (`read` | `write`). Feature flags are modelled as `role_permission` rows with `is_active` toggled on/off — no separate feature-flags table.
+
+**department / doctor / doctor_department** model the clinical structure. A doctor is linked to departments via `doctor_department`, scoped to an organisation. Availability slots are anchored to `doctor_department_id`.
+
+**availability** represents a single time slot (date + start_time + end_time) for a doctor-department pair. `is_available` tracks whether it is free.
+
+**patient** stores patient demographics per-organisation. Linked to a `user` record.
+
+**booking** is a confirmed or cancelled appointment. References a `patient` and an `availability` slot. `status` is boolean: `true` = confirmed, `false` = cancelled.
+
+**chat_log** records messaging interactions (WhatsApp, chatbot, voice agent) tied to a booking or enquiry.
+
+**enquiry** captures unbooked patient enquiries from any channel.
+
+**template** stores WhatsApp/messaging templates, optionally scoped to an organisation (NULL = global template).
+
+**audit_header / audit_detail** provide an append-only field-level audit trail for any table change.
 
 ### Entity explanations
 
@@ -327,32 +339,23 @@ erDiagram
 
 ## Role Hierarchy & RBAC
 
-DHP uses a three-tier role model introduced in V4. Roles and permissions are seeded at migration time and treated as system constants — application code references them by name, never by generated ID.
+DHP uses a role model built on the initv2 `role`, `user_role`, `permission`, and `role_permission` tables.
 
 ### Role tiers
 
-| Role | Scope | Who holds it |
+| Role | Scope | Notes |
 |---|---|---|
-| `SUPER_ADMIN` | Platform-wide, cross-org | Recorded in `platform_admins`; bypasses RLS entirely |
-| `ORG_ADMIN` | Per-organization | Stored in `user_roles` scoped to an `organization_id` |
-| `MAINTAINER` | Per-organization | Slot owner with elevated scheduling permissions within an org |
+| `SUPER_ADMIN` | Platform-wide | `organizationId` is `null` in the principal; can manage all orgs |
+| `ADMIN` | Per-organisation | Full org management (members, feature flags) |
+| `MEMBER` | Per-organisation | Standard access within an org |
 
-### Global RBAC tables (no RLS)
+### RBAC tables
 
-- **`roles`** — master list of role names and descriptions. Seeded; no application writes.
-- **`permissions`** — master list of permission codes (e.g., `booking:create`, `org:invite`). Seeded; no application writes.
-- **`role_permissions`** — many-to-many join between `roles` and `permissions`. Seeded; no application writes. A DB-level trigger blocks any mutation to these three tables to prevent privilege escalation.
+- **`role`** — named roles (`SUPER_ADMIN`, `ADMIN`, `MEMBER`, …).
+- **`user_role`** — assigns a role to a user within an organisation (`user_id`, `role_id`, `organisation_id`, `is_active`).
+- **`permission`** — a granular capability identified by `feature` + `operation` (`read` | `write`).
+- **`role_permission`** — joins a `user_role` to a `permission`. `is_active` acts as the feature-flag toggle — disabling a `role_permission` removes access to that feature for that role within the org.
 
-### Org-scoped assignment table
+### Feature flags via RBAC
 
-- **`user_roles`** — assigns a role to a user within a specific organization. Has a `UNIQUE(organization_id, user_id, role_id)` constraint so a user cannot hold the same role twice in the same org. Subject to RLS: users can only read role assignments within their own organizations.
-
-### Platform admin layer
-
-- **`platform_admins`** — records users who hold the `SUPER_ADMIN` tier. A platform admin's JWT includes a custom claim that the Core API detects to skip RLS checks entirely, granting cross-tenant read and write access.
-- **`platform_admin_access_log`** — immutable log of every elevated action taken by a platform admin. Rows are insert-only; the DB trigger prevents UPDATE and DELETE.
-
-### Audit tables
-
-- **`rbac_audit`** — records every grant and revocation of a role within an organization, including who performed the change, the previous state, and a timestamp. Insert-only.
-- **`admin_audit`** — records every privileged action performed under a `SUPER_ADMIN` session. Insert-only.
+Feature flags are not a separate table. Enabling a feature for an org means creating an active `role_permission` row linking the org's `user_role` to the relevant `permission`. Disabling sets `is_active = false`. This keeps permissions and feature access in one unified model.

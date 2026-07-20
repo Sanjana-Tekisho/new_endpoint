@@ -1,6 +1,6 @@
-# DHP
+# DHP — Digital Healthcare Platform
 
-Multi-tenant Digital Healthcare Platform for managing patient appointments, healthcare provider scheduling, multi-org clinic and hospital management, and real-time notifications. Prevents double-booking across heterogeneous calendar providers and provisions video-conferencing links automatically.
+Multi-tenant SaaS platform for hospitals, clinics, and individual doctors. Manages patient appointments, healthcare-provider scheduling, multi-org clinic and hospital management, and real-time notifications.
 
 ---
 
@@ -17,9 +17,7 @@ packages/config/           Shared tsconfig + ESLint base
 migrations/                Flyway SQL migrations (owned by no single app)
 ```
 
-**Core API** uses hexagonal (ports-and-adapters) architecture. The domain layer depends on nothing; all infrastructure depends on the domain.
-
-**The non-negotiable invariant:** a slot can never be double-booked. This is enforced by a Postgres `TSTZRANGE + GiST EXCLUDE` constraint — never by application logic alone.
+**Core API** uses hexagonal (ports-and-adapters) architecture. The domain layer depends on nothing; all infrastructure depends on the domain. Persistence is handled by **Drizzle ORM** targeting the initv2 DHP schema (17 healthcare tables).
 
 ---
 
@@ -55,7 +53,7 @@ migrations/                Flyway SQL migrations (owned by no single app)
 ### Core API (`.env` in repo root or `apps/core-api/`)
 
 ```env
-# Database
+# Database (Drizzle ORM)
 DATABASE_URL=postgresql://dhp:dhp_dev_password@localhost:5433/dhp
 
 # Redis
@@ -73,8 +71,6 @@ SENDGRID_API_KEY=SG.xxxx
 SENDGRID_FROM_EMAIL=noreply@yourorg.com
 
 # Path to the authplex repo (used by docker-compose build)
-# Mac/Linux: AUTHPLEX_PATH=/path/to/authplex
-# Windows:   AUTHPLEX_PATH=C:\path\to\authplex
 AUTHPLEX_PATH=/path/to/authplex
 ```
 
@@ -128,27 +124,18 @@ git clone https://github.com/Tekisho-Infotech/authplex.git /path/to/authplex
 Set `AUTHPLEX_PATH` in your `.env` to the absolute path where you cloned it:
 
 ```env
-# Mac/Linux
 AUTHPLEX_PATH=/path/to/authplex
-
-# Windows
-AUTHPLEX_PATH=C:\path\to\authplex
 ```
 
 ### 3. Create environment files
 
 ```bash
-# Core API (contains DB, Redis, OIDC, email, and LLM vars)
 cp .env.example .env
-
-# Web SPA
 cp apps/web/.env.example apps/web/.env.local
-
-# AI Service
 cp apps/ai-service/.env.example apps/ai-service/.env
 ```
 
-Open each file and fill in any values marked `change_me` or `sk-...`:
+Fill in values marked `change_me` or `sk-...`:
 
 | Variable | Required | Notes |
 |---|---|---|
@@ -156,7 +143,6 @@ Open each file and fill in any values marked `change_me` or `sk-...`:
 | `REDIS_URL` | Yes | Pre-filled for local Docker |
 | `OIDC_*` | Yes | Pre-filled for local AuthPlex |
 | `SENDGRID_API_KEY` | Invite emails only | App works without it — invites will fail silently |
-| `SENDGRID_FROM_EMAIL` | Invite emails only | Same as above |
 | `OPENAI_API_KEY` | AI features only | Required for the AI service |
 
 ### 4. Start infrastructure
@@ -169,22 +155,29 @@ docker compose up -d postgres redis flyway create-schemas authplex register-oidc
 docker compose ps
 ```
 
-> On first run Docker will build the AuthPlex image from `AUTHPLEX_PATH`. This takes 1–2 minutes.  
-> To force a rebuild after pulling new authplex code: `docker compose build --no-cache authplex`
+> On first run Docker will build the AuthPlex image from `AUTHPLEX_PATH`. This takes 1–2 minutes.
 
-### 5. Generate Prisma client
+### 5. Bootstrap the super admin
+
+On a fresh database there are no users. Run the bootstrap script once to create the platform organisation and SUPER_ADMIN account:
 
 ```bash
-pnpm --filter @dhp/core-api db:generate
+./scripts/bootstrap-super-admin.sh
 ```
+
+Default credentials (override with env vars):
+
+| Field | Default |
+|---|---|
+| Email | `superadmin@dhp.internal` |
+| Password | `SuperAdmin1234!` |
+| Role | `SUPER_ADMIN` |
 
 ### 6. Start all apps in dev mode
 
 ```bash
 pnpm dev
 ```
-
-This starts core-api (`:3000`), web (`:5173`), and ai-service (`:8000`) in parallel with hot-reload.
 
 Or start them individually:
 
@@ -194,16 +187,9 @@ pnpm --filter @dhp/web dev        # Vite dev server
 pnpm --filter @dhp/ai-service dev # Uvicorn with --reload
 ```
 
-### 7. First-time setup
+### 7. Log in
 
-On a fresh database there are no users or organizations.
-
-1. Open http://localhost:5173/setup
-2. Fill in your name, email, password, organization name, and slug
-3. Click **Create Account** — this registers you in AuthPlex, logs you in, and provisions your org
-4. You are now the org admin; use the **Users** page to invite other members
-
-> `/setup` is only accessible when the database has no organizations. Once the first org exists it redirects to `/login`.
+Open http://localhost:5173 and log in with the super admin credentials. The super admin can create organisations and assign org admins via the admin dashboard.
 
 ---
 
@@ -212,12 +198,8 @@ On a fresh database there are no users or organizations.
 Run everything (including core-api and ai-service) inside Docker.
 
 ```bash
-# Build and start all services
 docker compose up -d --build
-
-# View logs
 docker compose logs -f core-api
-docker compose logs -f authplex
 ```
 
 The web SPA is served separately (Vite is not in the compose file). Run it locally:
@@ -235,13 +217,6 @@ pnpm test:unit       # unit tests across all packages (no DB required)
 pnpm test:int        # integration tests (Testcontainers spins its own DB)
 pnpm typecheck       # TypeScript across all packages
 pnpm lint            # ESLint across all packages
-```
-
-Run tests for a specific app:
-
-```bash
-pnpm --filter @dhp/core-api test:unit
-pnpm --filter @dhp/core-api test:int
 ```
 
 ---
@@ -271,7 +246,7 @@ PKCE is generated and consumed within the same server request — the verifier n
 ### Testing authenticated endpoints via Swagger
 
 1. Open http://localhost:3000/api/docs
-2. Call `POST /api/v1/auth/login` with your credentials — copy the `access_token`
+2. Call `POST /auth/login` with your credentials — copy the `access_token`
 3. Click **Authorize** (top right) → paste the token
 4. All subsequent requests will include `Authorization: Bearer <token>`
 
@@ -279,28 +254,26 @@ PKCE is generated and consumed within the same server request — the verifier n
 
 ## Database
 
-Migrations live in `migrations/` and are managed by Flyway.
+Migrations live in `migrations/` and are managed by Flyway. Schema is defined in Drizzle ORM.
+
+| File | Purpose |
+|---|---|
+| `migrations/V2__authplex_schema.sql` | AuthPlex identity schema |
+| `migrations/V3__dhp_schema.sql` | DHP initv2 application schema (17 tables) |
+| `apps/core-api/src/shared-kernel/infrastructure/persistence/drizzle/schema/` | Drizzle table definitions (source of truth for TS types) |
 
 ```bash
 # Apply pending migrations (done automatically by docker compose up flyway)
 docker compose run --rm flyway
 
-# Open Prisma Studio (visual DB browser)
+# Open Drizzle Studio (visual DB browser)
 pnpm --filter @dhp/core-api db:studio
 
-# Regenerate Prisma client after schema changes
+# Regenerate Drizzle types after schema changes
 pnpm --filter @dhp/core-api db:generate
 ```
 
 **Schema changes:** add a new file `migrations/V{n}__{description}.sql`. Never edit an already-applied file.
-
----
-
-## User Registration Model
-
-- `/register` is **invite-only** — it only renders when accessed from an invite link (e.g. `/register?redirect=/invites/abc123`). Direct access shows "Invitation required."
-- `/setup` is the **first-admin page** — only accessible on a fresh database with no organizations. Use it to create the first account and org.
-- All subsequent users join via **email invite** from the org admin (Users page → Invite Member).
 
 ---
 
@@ -310,23 +283,23 @@ pnpm --filter @dhp/core-api db:generate
 1. Domain model / value objects  →  src/<context>/domain/model/
 2. Outbound port (interface)     →  src/<context>/domain/ports/outbound/
 3. Use case (application layer)  →  src/<context>/application/
-4. Infrastructure adapter        →  src/<context>/infrastructure/
-5. Wire via DI                   →  src/app.module.ts
+4. Drizzle repository adapter    →  src/<context>/infrastructure/persistence/drizzle-<entity>.repository.ts
+5. Wire via DI                   →  src/<context>/<context>.module.ts
 6. HTTP controller               →  src/<context>/infrastructure/http/
 7. Shared types / DTOs           →  packages/types/src/
 8. Web feature                   →  apps/web/src/features/<feature>/
 ```
 
-**Rule:** if you import `@nestjs/*`, `prisma`, or any I/O library inside `domain/` or `application/`, the port is drawn in the wrong place.
+**Rule:** if you import `@nestjs/*`, `drizzle-orm`, or any I/O library inside `domain/` or `application/`, the port is drawn in the wrong place.
 
 ---
 
 ## Key Conventions
 
-- **Tenant isolation** — every repository query filters by `organization_id`. RLS is the backstop.
-- **No dual-write** — the outbox record and state change are always in the same Postgres transaction.
+- **Tenant isolation** — every repository query filters by `organisation_id`. All writes include `created_by` (the acting user's UUID).
 - **Migrations** — all schema changes go in `migrations/V{n}__{description}.sql`. Never edit an already-applied file.
 - **Email normalization** — emails are lowercased at login time to prevent case-sensitivity issues.
+- **No dual-write** — domain events are logged via `OutboxEventPublisher`; side effects are async.
 
 ---
 
