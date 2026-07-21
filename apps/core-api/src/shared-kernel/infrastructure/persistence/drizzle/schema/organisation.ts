@@ -78,3 +78,14 @@ export const department = pgTable('department', {
   updatedAt: tstz('updated_at'),
   updatedBy: uuid('updated_by'),
 });
+
+export const organisationDepartment = pgTable('organisation_department', {
+  id:             uuid('id').primaryKey(),
+  organisationId: uuid('organisation_id').notNull(),
+  departmentId:   uuid('department_id').notNull(),
+  isActive:       boolean('is_active').notNull().default(true),
+  createdAt:      tstz('created_at').notNull(),
+  createdBy:      uuid('created_by').notNull(),
+  updatedAt:      tstz('updated_at'),
+  updatedBy:      uuid('updated_by'),
+});
