@@ -46,6 +46,10 @@ import { STATS_REPOSITORY_PORT } from './domain/ports/outbound/stats-repository.
 import { DrizzleStatsRepository } from './infrastructure/persistence/drizzle-stats.repository.js';
 import { QUEUE_REPOSITORY_PORT } from './domain/ports/outbound/queue-repository.port.js';
 import { DrizzleQueueRepository } from './infrastructure/persistence/drizzle-queue.repository.js';
+import { REPORTS_REPOSITORY_PORT } from './domain/ports/outbound/reports-repository.port.js';
+import { DrizzleReportsRepository } from './infrastructure/persistence/drizzle-reports.repository.js';
+import { ReportsController } from './infrastructure/http/reports.controller.js';
+import { AuditLogController } from './infrastructure/http/audit-log.controller.js';
 
 @Module({
   providers: [
@@ -67,12 +71,13 @@ import { DrizzleQueueRepository } from './infrastructure/persistence/drizzle-que
     { provide: AVAILABILITY_REPOSITORY_PORT, useClass: DrizzleAvailabilityRepository },
     { provide: QUEUE_REPOSITORY_PORT,        useClass: DrizzleQueueRepository },
     { provide: STATS_REPOSITORY_PORT,        useClass: DrizzleStatsRepository },
+    { provide: REPORTS_REPOSITORY_PORT,      useClass: DrizzleReportsRepository },
 
     // ── Booking use cases ───────────────────────────────────────────────────
     { provide: BOOK_SLOT_USE_CASE,         useClass: BookSlotUseCase },
     { provide: CANCEL_BOOKING_USE_CASE,    useClass: CancelBookingUseCase },
     { provide: RESCHEDULE_BOOKING_USE_CASE, useClass: RescheduleBookingUseCase },
   ],
-  controllers: [BookingController, AvailabilityController, AvailabilityScheduleController, PublishedAvailabilityController, CalendarController, WalkInController, QueueController, ReceptionCalendarController, DoctorScheduleController, StatsController],
+  controllers: [BookingController, AvailabilityController, AvailabilityScheduleController, PublishedAvailabilityController, CalendarController, WalkInController, QueueController, ReceptionCalendarController, DoctorScheduleController, StatsController, ReportsController, AuditLogController],
 })
 export class SchedulingModule {}
