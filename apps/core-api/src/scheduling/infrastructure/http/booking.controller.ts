@@ -134,6 +134,17 @@ export class BookingController {
     return result.value as unknown as BookingResponse;
   }
 
+  @Patch(':id/attended')
+  @ApiOperation({ summary: 'Mark a confirmed booking as attended (Org Admin + Maintainer)' })
+  @ApiResponse({ status: 200, description: 'Booking marked as attended' })
+  @ApiResponse({ status: 404, description: 'Booking not found' })
+  @ApiResponse({ status: 409, description: 'Booking is not in confirmed state' })
+  async markAttended(@Req() req: FastifyRequest & { user: Principal }, @Param('id') id: string): Promise<BookingResponse> {
+    const result = await this.bookingRepo.markAttended(id, req.user.organizationId!, req.user.userId);
+    if (!result.ok) throw mapDomainErrorToHttpException(result.error);
+    return result.value as unknown as BookingResponse;
+  }
+
   @Patch(':id/no-show')
   @ApiOperation({ summary: 'Mark a confirmed booking as no-show (Org Admin + Maintainer)' })
   @ApiResponse({ status: 200, description: 'Booking marked as no-show' })
