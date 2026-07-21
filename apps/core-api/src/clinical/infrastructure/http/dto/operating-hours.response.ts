@@ -17,3 +17,15 @@ export interface LocationClosureResponse {
   closureType: ClosureType;
   createdAt: string;
 }
+
+export interface LocationBreakHoursResponse {
+  id: string;
+  organisationId: string;
+  dayOfWeek: DayOfWeek;
+  startsAt: string;
+  endsAt: string;
+  label: string | null;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string | null;
+}

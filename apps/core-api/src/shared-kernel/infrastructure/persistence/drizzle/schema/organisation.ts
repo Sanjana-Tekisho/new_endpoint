@@ -55,6 +55,22 @@ export const locationOperatingHours = pgTable('location_operating_hours', {
   updatedBy:      uuid('updated_by'),
 });
 
+export const locationBreakHours = pgTable('location_break_hours', {
+  id:             uuid('id').primaryKey(),
+  organisationId: uuid('organisation_id').notNull(),
+  dayOfWeek:      varchar('day_of_week', { length: 3 })
+                    .$type<'MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT' | 'SUN'>()
+                    .notNull(),
+  startsAt:       time('starts_at').notNull(),
+  endsAt:         time('ends_at').notNull(),
+  label:          varchar('label', { length: 100 }),
+  isActive:       boolean('is_active').notNull().default(true),
+  createdAt:      tstz('created_at').notNull(),
+  createdBy:      uuid('created_by').notNull(),
+  updatedAt:      tstz('updated_at'),
+  updatedBy:      uuid('updated_by'),
+});
+
 export const locationClosure = pgTable('location_closure', {
   id:             uuid('id').primaryKey(),
   organisationId: uuid('organisation_id').notNull(),

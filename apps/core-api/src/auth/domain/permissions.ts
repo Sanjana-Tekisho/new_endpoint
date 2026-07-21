@@ -15,4 +15,6 @@ export const Permission = {
   FEATURE_FLAGS_WRITE: { feature: 'feature_flags', operation: 'write' } as const,
   MEMBERS_READ:     { feature: 'members',     operation: 'read'  } as const,
   MEMBERS_WRITE:    { feature: 'members',     operation: 'write' } as const,
+  LEAVE_READ:       { feature: 'leave',       operation: 'read'  } as const,
+  LEAVE_WRITE:      { feature: 'leave',       operation: 'write' } as const,
 } satisfies Record<string, { feature: string; operation: 'read' | 'write' }>;

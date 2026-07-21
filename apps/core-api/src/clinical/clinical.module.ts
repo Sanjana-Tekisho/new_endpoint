@@ -5,12 +5,14 @@ import { LOCATION_REPOSITORY_PORT } from './domain/ports/outbound/location-repos
 import { ENQUIRY_REPOSITORY_PORT } from './domain/ports/outbound/enquiry-repository.port.js';
 import { OPERATING_HOURS_REPOSITORY_PORT } from './domain/ports/outbound/operating-hours-repository.port.js';
 import { CONSULTATION_SERVICE_REPOSITORY_PORT } from './domain/ports/outbound/consultation-service-repository.port.js';
+import { DOCTOR_LEAVE_REPOSITORY_PORT } from './domain/ports/outbound/doctor-leave-repository.port.js';
 import { DrizzleDoctorRepository } from './infrastructure/persistence/drizzle-doctor.repository.js';
 import { DrizzleDepartmentRepository } from './infrastructure/persistence/drizzle-department.repository.js';
 import { DrizzleLocationRepository } from './infrastructure/persistence/drizzle-location.repository.js';
 import { DrizzleEnquiryRepository } from './infrastructure/persistence/drizzle-enquiry.repository.js';
 import { DrizzleOperatingHoursRepository } from './infrastructure/persistence/drizzle-operating-hours.repository.js';
 import { DrizzleConsultationServiceRepository } from './infrastructure/persistence/drizzle-consultation-service.repository.js';
+import { DrizzleDoctorLeaveRepository } from './infrastructure/persistence/drizzle-doctor-leave.repository.js';
 import { DoctorController } from './infrastructure/http/doctor.controller.js';
 import { DepartmentController } from './infrastructure/http/department.controller.js';
 import { LocationController } from './infrastructure/http/location.controller.js';
@@ -18,6 +20,7 @@ import { SearchController } from './infrastructure/http/search.controller.js';
 import { EnquiryController } from './infrastructure/http/enquiry.controller.js';
 import { OperatingHoursController } from './infrastructure/http/operating-hours.controller.js';
 import { ConsultationServiceController } from './infrastructure/http/consultation-service.controller.js';
+import { DoctorLeaveController } from './infrastructure/http/doctor-leave.controller.js';
 
 @Module({
   providers: [
@@ -27,6 +30,7 @@ import { ConsultationServiceController } from './infrastructure/http/consultatio
     { provide: ENQUIRY_REPOSITORY_PORT,          useClass: DrizzleEnquiryRepository },
     { provide: OPERATING_HOURS_REPOSITORY_PORT,       useClass: DrizzleOperatingHoursRepository },
     { provide: CONSULTATION_SERVICE_REPOSITORY_PORT,  useClass: DrizzleConsultationServiceRepository },
+    { provide: DOCTOR_LEAVE_REPOSITORY_PORT,           useClass: DrizzleDoctorLeaveRepository },
   ],
   controllers: [
     DoctorController,
@@ -36,6 +40,7 @@ import { ConsultationServiceController } from './infrastructure/http/consultatio
     EnquiryController,
     OperatingHoursController,
     ConsultationServiceController,
+    DoctorLeaveController,
   ],
 })
 export class ClinicalModule {}

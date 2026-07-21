@@ -5,9 +5,16 @@ import { DrizzleService } from '../../../shared-kernel/infrastructure/persistenc
 import {
   locationOperatingHours,
   locationClosure,
+  locationBreakHours,
 } from '../../../shared-kernel/infrastructure/persistence/drizzle/schema.js';
-import type { OperatingHoursRepositoryPort, UpsertOperatingHoursInput, CreateClosureInput } from '../../domain/ports/outbound/operating-hours-repository.port.js';
-import type { OperatingHours, LocationClosure } from '../../domain/model/operating-hours.js';
+import type {
+  OperatingHoursRepositoryPort,
+  UpsertOperatingHoursInput,
+  CreateClosureInput,
+  CreateBreakHoursInput,
+  UpdateBreakHoursInput,
+} from '../../domain/ports/outbound/operating-hours-repository.port.js';
+import type { OperatingHours, LocationClosure, LocationBreakHours } from '../../domain/model/operating-hours.js';
 
 function toOperatingHours(row: typeof locationOperatingHours.$inferSelect): OperatingHours {
   return {
@@ -17,6 +24,20 @@ function toOperatingHours(row: typeof locationOperatingHours.$inferSelect): Oper
     opensAt:        row.opensAt,
     closesAt:       row.closesAt,
     isActive:       row.isActive,
+  };
+}
+
+function toBreakHours(row: typeof locationBreakHours.$inferSelect): LocationBreakHours {
+  return {
+    id:             row.id,
+    organisationId: row.organisationId,
+    dayOfWeek:      row.dayOfWeek,
+    startsAt:       row.startsAt,
+    endsAt:         row.endsAt,
+    label:          row.label ?? null,
+    isActive:       row.isActive,
+    createdAt:      row.createdAt,
+    updatedAt:      row.updatedAt ?? null,
   };
 }
 
@@ -127,6 +148,78 @@ export class DrizzleOperatingHoursRepository implements OperatingHoursRepository
         and(
           eq(locationClosure.id, closureId),
           eq(locationClosure.organisationId, organisationId),
+        ),
+      );
+  }
+
+  async listBreakHours(
+    organisationId: string,
+    dayOfWeek?: LocationBreakHours['dayOfWeek'],
+  ): Promise<LocationBreakHours[]> {
+    const conditions = [
+      eq(locationBreakHours.organisationId, organisationId),
+      eq(locationBreakHours.isActive, true),
+    ];
+    if (dayOfWeek) conditions.push(eq(locationBreakHours.dayOfWeek, dayOfWeek));
+
+    const rows = await this.drizzle.db
+      .select()
+      .from(locationBreakHours)
+      .where(and(...conditions));
+    return rows.map(toBreakHours);
+  }
+
+  async createBreakHours(input: CreateBreakHoursInput): Promise<LocationBreakHours> {
+    const [row] = await this.drizzle.db
+      .insert(locationBreakHours)
+      .values({
+        id:             randomUUID(),
+        organisationId: input.organisationId,
+        dayOfWeek:      input.dayOfWeek,
+        startsAt:       input.startsAt,
+        endsAt:         input.endsAt,
+        label:          input.label ?? null,
+        isActive:       true,
+        createdAt:      new Date(),
+        createdBy:      input.requestedByUserId,
+      })
+      .returning();
+    return toBreakHours(row!);
+  }
+
+  async updateBreakHours(
+    id: string,
+    organisationId: string,
+    input: UpdateBreakHoursInput,
+  ): Promise<LocationBreakHours | null> {
+    const [row] = await this.drizzle.db
+      .update(locationBreakHours)
+      .set({
+        ...(input.startsAt !== undefined && { startsAt: input.startsAt }),
+        ...(input.endsAt   !== undefined && { endsAt:   input.endsAt }),
+        ...(input.label    !== undefined && { label:    input.label ?? null }),
+        updatedAt: new Date(),
+        updatedBy: input.requestedByUserId,
+      })
+      .where(
+        and(
+          eq(locationBreakHours.id, id),
+          eq(locationBreakHours.organisationId, organisationId),
+          eq(locationBreakHours.isActive, true),
+        ),
+      )
+      .returning();
+    return row ? toBreakHours(row) : null;
+  }
+
+  async deleteBreakHours(id: string, organisationId: string): Promise<void> {
+    await this.drizzle.db
+      .update(locationBreakHours)
+      .set({ isActive: false })
+      .where(
+        and(
+          eq(locationBreakHours.id, id),
+          eq(locationBreakHours.organisationId, organisationId),
         ),
       );
   }
