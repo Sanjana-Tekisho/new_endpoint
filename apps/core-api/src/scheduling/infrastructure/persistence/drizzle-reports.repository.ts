@@ -41,7 +41,7 @@ function n(v: unknown): number { return Number(v ?? 0); }
 function percentile(sorted: number[], p: number): number {
   if (sorted.length === 0) return 0;
   const idx = Math.ceil(p * sorted.length) - 1;
-  return +(sorted[Math.max(0, idx)].toFixed(2));
+  return +(sorted[Math.max(0, idx)]!.toFixed(2));
 }
 
 function calcWaitRow(minutes: number[]): WaitTimeRow {
@@ -479,10 +479,11 @@ export class DrizzleReportsRepository implements ReportsRepositoryPort {
     if (params.to)        conds.push(lte(auditHeader.createdAt, params.to));
     if (params.createdBy) conds.push(eq(auditHeader.createdBy, params.createdBy));
 
-    const [{ total }] = await this.drizzle.db
+    const [countRow] = await this.drizzle.db
       .select({ total: count() })
       .from(auditHeader)
       .where(and(...conds));
+    const total = countRow?.total ?? 0;
 
     const headers = await this.drizzle.db
       .select()

@@ -87,7 +87,7 @@ export class DrizzleNotificationConfigRepository implements NotificationConfigRe
         },
       })
       .returning();
-    return toChannelDomain(row);
+    return toChannelDomain(row!);
   }
 
   // ── Event rules ───────────────────────────────────────────────────────────
@@ -130,7 +130,7 @@ export class DrizzleNotificationConfigRepository implements NotificationConfigRe
         },
       })
       .returning();
-    return toRuleDomain(row);
+    return toRuleDomain(row!);
   }
 
   async deleteRule(
