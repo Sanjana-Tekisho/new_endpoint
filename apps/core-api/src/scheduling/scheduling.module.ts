@@ -4,8 +4,7 @@ import { Module } from '@nestjs/common';
 import { BOOK_SLOT_USE_CASE } from './domain/ports/inbound/book-slot.use-case.js';
 import { CANCEL_BOOKING_USE_CASE } from './domain/ports/inbound/cancel-booking.use-case.js';
 import { RESCHEDULE_BOOKING_USE_CASE } from './domain/ports/inbound/reschedule-booking.use-case.js';
-
-// ── Meeting Types — inbound ports ─────────────────────────────────────────────
+import { BULK_DELETE_BOOKINGS_USE_CASE } from './domain/ports/inbound/bulk-delete-bookings.use-case.js';
 import { CREATE_MEETING_TYPE_USE_CASE, UPDATE_MEETING_TYPE_USE_CASE, ARCHIVE_MEETING_TYPE_USE_CASE } from './domain/ports/inbound/meeting-type-use-cases.js';
 
 // ── Outbound ports ────────────────────────────────────────────────────────────
@@ -26,6 +25,7 @@ import { RescheduleBookingUseCase } from './application/reschedule-booking.use-c
 import { CreateMeetingTypeUseCase } from './application/create-meeting-type.use-case.js';
 import { UpdateMeetingTypeUseCase } from './application/update-meeting-type.use-case.js';
 import { ArchiveMeetingTypeUseCase } from './application/archive-meeting-type.use-case.js';
+import { BulkDeleteBookingsUseCase } from './application/bulk-delete-bookings.use-case.js';
 
 // ── Infrastructure adapters ───────────────────────────────────────────────────
 import { PrismaBookingRepository } from './infrastructure/persistence/prisma-booking.repository.js';
@@ -44,6 +44,7 @@ import { BookingController } from './infrastructure/http/booking.controller.js';
 import { MeetingTypeController } from './infrastructure/http/meeting-type.controller.js';
 import { AvailabilityController } from './infrastructure/http/availability.controller.js';
 import { AvailabilityScheduleController } from './infrastructure/http/availability-schedule.controller.js';
+
 
 @Module({
   providers: [
@@ -72,6 +73,7 @@ import { AvailabilityScheduleController } from './infrastructure/http/availabili
     { provide: BOOK_SLOT_USE_CASE, useClass: BookSlotUseCase },
     { provide: CANCEL_BOOKING_USE_CASE, useClass: CancelBookingUseCase },
     { provide: RESCHEDULE_BOOKING_USE_CASE, useClass: RescheduleBookingUseCase },
+    { provide: BULK_DELETE_BOOKINGS_USE_CASE, useClass: BulkDeleteBookingsUseCase },
 
     // ── Meeting Types use cases ─────────────────────────────────────────────
     { provide: CREATE_MEETING_TYPE_USE_CASE, useClass: CreateMeetingTypeUseCase },

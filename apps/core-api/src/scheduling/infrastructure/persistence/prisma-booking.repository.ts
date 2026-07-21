@@ -139,6 +139,33 @@ export class PrismaBookingRepository implements BookingRepositoryPort {
     }
   }
 
+  async bulkDelete(
+  organizationId: string,
+  bookingIds: string[],
+  ): Promise<Result<void, DomainError>> {
+  try {
+    await this.prisma.booking.updateMany({
+      where: {
+        organizationId,
+        id: {
+          in: bookingIds,
+        },
+        status: {
+          not: 'CANCELLED',
+        },
+      },
+      data: {
+        status: 'CANCELLED',
+        updatedAt: new Date(),
+      },
+    });
+
+    return ok(undefined);
+  } catch (e) {
+    throw e;
+  }
+}
+
   private toDomain(row: {
     id: string;
     organizationId: string;

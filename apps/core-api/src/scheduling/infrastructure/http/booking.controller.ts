@@ -14,6 +14,8 @@ import { RESCHEDULE_BOOKING_USE_CASE } from '../../domain/ports/inbound/reschedu
 import type { BookingRepositoryPort } from '../../domain/ports/outbound/booking-repository.port.js';
 import { BOOKING_REPOSITORY_PORT } from '../../domain/ports/outbound/booking-repository.port.js';
 import { RequireRoles } from '../../../auth/infrastructure/rbac.guard.js';
+import type { BulkDeleteBookingsUseCasePort } from '../../domain/ports/inbound/bulk-delete-bookings.use-case.js';
+import { BULK_DELETE_BOOKINGS_USE_CASE } from '../../domain/ports/inbound/bulk-delete-bookings.use-case.js';
 import { mapDomainErrorToHttpException } from '../../../shared-kernel/infrastructure/http/error-mapper.js';
 import type { Principal } from '../../../auth/domain/principal.js';
 
@@ -37,6 +39,10 @@ const ListBookingsSchema = z.object({
   to: z.string().datetime().optional(),
 });
 
+const BulkDeleteSchema = z.object({
+  bookingIds: z.array(z.string().uuid()).min(1),
+});
+
 @ApiTags('Bookings')
 @ApiBearerAuth()
 @RequireRoles('ADMIN', 'MAINTAINER')
@@ -51,6 +57,8 @@ export class BookingController {
     private readonly rescheduleBooking: RescheduleBookingUseCasePort,
     @Inject(BOOKING_REPOSITORY_PORT)
     private readonly bookingRepo: BookingRepositoryPort,
+    @Inject(BULK_DELETE_BOOKINGS_USE_CASE)
+    private readonly bulkDeleteBookings: BulkDeleteBookingsUseCasePort
   ) {}
 
   @Post()
@@ -124,4 +132,32 @@ export class BookingController {
     });
     if (!result.ok) throw mapDomainErrorToHttpException(result.error);
   }
+
+@Delete()
+@HttpCode(HttpStatus.NO_CONTENT)
+@ApiOperation({ summary: 'Bulk delete bookings (Org Admin + Maintainer)' })
+async bulkDelete(
+  @Req() req: FastifyRequest & { user: Principal },
+  @Body() body: unknown,
+): Promise<void> {
+  const parsed = BulkDeleteSchema.safeParse(body);
+
+  if (!parsed.success) {
+    throw mapDomainErrorToHttpException({
+      code: 'VALIDATION_ERROR',
+      message: 'Invalid payload',
+      details: parsed.error.flatten(),
+    });
+  }
+
+  const result = await this.bulkDeleteBookings.execute({
+    organizationId: req.user.organizationId!,
+    bookingIds: parsed.data.bookingIds,
+    requestedByUserId: req.user.userId,
+  });
+
+  if (!result.ok) {
+    throw mapDomainErrorToHttpException(result.error);
+  }
+}
 }

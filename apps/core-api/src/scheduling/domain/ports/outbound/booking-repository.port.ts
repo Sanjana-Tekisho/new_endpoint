@@ -19,6 +19,7 @@ export interface BookingRepositoryPort {
   save(booking: Booking): Promise<Result<Booking, DomainError>>;
   updateStatus(id: string, organizationId: string, status: Booking['status']): Promise<Result<Booking, DomainError>>;
   reschedule(id: string, organizationId: string, newRange: TimeRange): Promise<Result<Booking, DomainError>>;
+  bulkDelete(organizationId: string, bookingIds: string[],): Promise<Result<void, DomainError>>;
 }
 
 export const BOOKING_REPOSITORY_PORT = Symbol('BookingRepositoryPort');
