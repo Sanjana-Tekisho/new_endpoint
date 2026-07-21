@@ -6,6 +6,9 @@ import { ENQUIRY_REPOSITORY_PORT } from './domain/ports/outbound/enquiry-reposit
 import { OPERATING_HOURS_REPOSITORY_PORT } from './domain/ports/outbound/operating-hours-repository.port.js';
 import { CONSULTATION_SERVICE_REPOSITORY_PORT } from './domain/ports/outbound/consultation-service-repository.port.js';
 import { DOCTOR_LEAVE_REPOSITORY_PORT } from './domain/ports/outbound/doctor-leave-repository.port.js';
+import { PATIENT_REPOSITORY_PORT } from './domain/ports/outbound/patient-repository.port.js';
+import { PATIENT_VERIFICATION_REPOSITORY_PORT } from './domain/ports/outbound/patient-verification-repository.port.js';
+import { PATIENT_CONSENT_REPOSITORY_PORT } from './domain/ports/outbound/patient-consent-repository.port.js';
 import { DrizzleDoctorRepository } from './infrastructure/persistence/drizzle-doctor.repository.js';
 import { DrizzleDepartmentRepository } from './infrastructure/persistence/drizzle-department.repository.js';
 import { DrizzleLocationRepository } from './infrastructure/persistence/drizzle-location.repository.js';
@@ -13,6 +16,9 @@ import { DrizzleEnquiryRepository } from './infrastructure/persistence/drizzle-e
 import { DrizzleOperatingHoursRepository } from './infrastructure/persistence/drizzle-operating-hours.repository.js';
 import { DrizzleConsultationServiceRepository } from './infrastructure/persistence/drizzle-consultation-service.repository.js';
 import { DrizzleDoctorLeaveRepository } from './infrastructure/persistence/drizzle-doctor-leave.repository.js';
+import { DrizzlePatientRepository } from './infrastructure/persistence/drizzle-patient.repository.js';
+import { DrizzlePatientVerificationRepository } from './infrastructure/persistence/drizzle-patient-verification.repository.js';
+import { DrizzlePatientConsentRepository } from './infrastructure/persistence/drizzle-patient-consent.repository.js';
 import { DoctorController } from './infrastructure/http/doctor.controller.js';
 import { DepartmentController } from './infrastructure/http/department.controller.js';
 import { LocationController } from './infrastructure/http/location.controller.js';
@@ -21,6 +27,9 @@ import { EnquiryController } from './infrastructure/http/enquiry.controller.js';
 import { OperatingHoursController } from './infrastructure/http/operating-hours.controller.js';
 import { ConsultationServiceController } from './infrastructure/http/consultation-service.controller.js';
 import { DoctorLeaveController } from './infrastructure/http/doctor-leave.controller.js';
+import { PatientController } from './infrastructure/http/patient.controller.js';
+import { PatientVerificationController } from './infrastructure/http/patient-verification.controller.js';
+import { PatientConsentController } from './infrastructure/http/patient-consent.controller.js';
 
 @Module({
   providers: [
@@ -31,6 +40,9 @@ import { DoctorLeaveController } from './infrastructure/http/doctor-leave.contro
     { provide: OPERATING_HOURS_REPOSITORY_PORT,       useClass: DrizzleOperatingHoursRepository },
     { provide: CONSULTATION_SERVICE_REPOSITORY_PORT,  useClass: DrizzleConsultationServiceRepository },
     { provide: DOCTOR_LEAVE_REPOSITORY_PORT,           useClass: DrizzleDoctorLeaveRepository },
+    { provide: PATIENT_REPOSITORY_PORT,               useClass: DrizzlePatientRepository },
+    { provide: PATIENT_VERIFICATION_REPOSITORY_PORT,  useClass: DrizzlePatientVerificationRepository },
+    { provide: PATIENT_CONSENT_REPOSITORY_PORT,       useClass: DrizzlePatientConsentRepository },
   ],
   controllers: [
     DoctorController,
@@ -41,6 +53,9 @@ import { DoctorLeaveController } from './infrastructure/http/doctor-leave.contro
     OperatingHoursController,
     ConsultationServiceController,
     DoctorLeaveController,
+    PatientController,
+    PatientVerificationController,
+    PatientConsentController,
   ],
 })
 export class ClinicalModule {}

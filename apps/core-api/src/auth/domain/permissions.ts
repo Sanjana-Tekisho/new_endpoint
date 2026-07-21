@@ -17,4 +17,6 @@ export const Permission = {
   MEMBERS_WRITE:    { feature: 'members',     operation: 'write' } as const,
   LEAVE_READ:       { feature: 'leave',       operation: 'read'  } as const,
   LEAVE_WRITE:      { feature: 'leave',       operation: 'write' } as const,
+  PATIENTS_READ:    { feature: 'patients',    operation: 'read'  } as const,
+  PATIENTS_WRITE:   { feature: 'patients',    operation: 'write' } as const,
 } satisfies Record<string, { feature: string; operation: 'read' | 'write' }>;
