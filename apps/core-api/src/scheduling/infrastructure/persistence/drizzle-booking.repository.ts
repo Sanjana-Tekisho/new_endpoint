@@ -269,6 +269,32 @@ export class DrizzleBookingRepository implements BookingRepositoryPort {
     return ok(domain);
   }
 
+  // ─── markNoShow ──────────────────────────────────────────────────────────────
+
+  async markNoShow(
+    id: string,
+    organizationId: string,
+    requestedByUserId: string,
+  ): Promise<Result<Booking, DomainError>> {
+    const existing = await this.findById(id, organizationId);
+    if (!existing) return err(new NotFoundError('Booking', id));
+    if (existing.status !== 'CONFIRMED') {
+      return err(new ValidationError(`Cannot mark a ${existing.status.toLowerCase()} booking as no-show`));
+    }
+
+    const [updated] = await this.drizzle.db
+      .update(booking)
+      .set({ status: 'no_show', isVisited: false, updatedAt: new Date(), updatedBy: requestedByUserId })
+      .where(eq(booking.id, id))
+      .returning({ id: booking.id });
+
+    if (!updated) return err(new NotFoundError('Booking', id));
+
+    const domain = await this.findById(id, organizationId);
+    if (!domain) return err(new NotFoundError('Booking', id));
+    return ok(domain);
+  }
+
   // ─── reschedule ──────────────────────────────────────────────────────────────
   // The initv2 schema has no time columns on the booking table itself — time is
   // stored on the availability row which is referenced by FK.  Rescheduling

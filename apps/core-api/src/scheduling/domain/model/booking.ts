@@ -1,6 +1,6 @@
 import type { TimeRange } from './time-range.js';
 
-export type BookingStatus = 'CONFIRMED' | 'CANCELLED' | 'RESCHEDULED' | 'PENDING';
+export type BookingStatus = 'CONFIRMED' | 'CANCELLED' | 'RESCHEDULED' | 'PENDING' | 'NO_SHOW';
 export type BookingSource = 'voice_agent' | 'whatsapp' | 'chatbot' | 'web' | 'walk_in';
 
 export interface Booking {
