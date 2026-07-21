@@ -21,6 +21,7 @@ import type { Channel } from '../../../shared-kernel/infrastructure/http/dto/cha
 import { CreateBookingRequestSchema } from './dto/create-booking.request.js';
 import { RescheduleBookingRequestSchema } from './dto/reschedule-booking.request.js';
 import { ListBookingsRequestSchema } from './dto/list-bookings.request.js';
+import { z } from 'zod';
 import type { BookingResponse, BookingSourceResponse, BookingHandoverStatusResponse } from './dto/booking.response.js';
 import type { QueueRepositoryPort } from '../../domain/ports/outbound/queue-repository.port.js';
 import { QUEUE_REPOSITORY_PORT } from '../../domain/ports/outbound/queue-repository.port.js';
@@ -154,6 +155,33 @@ export class BookingController {
     await this.queueRepo.enqueue(booking.id, req.user.organizationId!, queueDate).catch(() => { /* idempotent */ });
 
     return booking as unknown as BookingResponse;
+  }
+
+  @Patch(':id/complete')
+  @ApiOperation({ summary: 'Mark appointment as complete — sets isVisited and optional remarks, marks queue done' })
+  @ApiResponse({ status: 200, description: 'Appointment completed' })
+  @ApiResponse({ status: 404, description: 'Booking not found' })
+  @ApiResponse({ status: 409, description: 'Booking is not confirmed' })
+  async markComplete(
+    @Req() req: FastifyRequest & { user: Principal },
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): Promise<BookingResponse> {
+    const parsed = z.object({ remarks: z.string().max(500).optional() }).safeParse(body ?? {});
+    const remarks = parsed.success ? parsed.data.remarks : undefined;
+
+    const result = await this.bookingRepo.markComplete(id, req.user.organizationId!, req.user.userId, remarks);
+    if (!result.ok) throw mapDomainErrorToHttpException(result.error);
+
+    // Opportunistically mark the queue entry done (fire-and-forget)
+    const queueEntries = await this.queueRepo.listByOrgAndDate(req.user.organizationId!, new Date(), undefined)
+      .catch(() => []);
+    const entry = queueEntries.find((e) => e.bookingId === id);
+    if (entry) {
+      await this.queueRepo.markDone(entry.id, req.user.organizationId!, req.user.userId).catch(() => {});
+    }
+
+    return result.value as unknown as BookingResponse;
   }
 
   @Patch(':id/attended')

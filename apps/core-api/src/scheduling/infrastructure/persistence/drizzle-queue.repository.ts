@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { eq, and, asc, sql } from 'drizzle-orm';
+import { eq, and, asc, sql, inArray } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { DrizzleService } from '../../../shared-kernel/infrastructure/persistence/drizzle.service.js';
 import {
@@ -154,6 +154,51 @@ export class DrizzleQueueRepository implements QueueRepositoryPort {
       .orderBy(asc(queueEntry.position));
 
     return rows.map((r) => toDetail(r as QueueDetailRow));
+  }
+
+  // ─── getNext ──────────────────────────────────────────────────────────────────
+
+  async getNext(organisationId: string, date: Date, doctorUserId?: string): Promise<QueueEntryDetail | null> {
+    const rows = await this.drizzle.db
+      .select({
+        id:             queueEntry.id,
+        bookingId:      queueEntry.bookingId,
+        organisationId: queueEntry.organisationId,
+        queueDate:      queueEntry.queueDate,
+        position:       queueEntry.position,
+        status:         queueEntry.status,
+        calledAt:       queueEntry.calledAt,
+        createdAt:      queueEntry.createdAt,
+        updatedAt:      queueEntry.updatedAt,
+        patientId:      patient.id,
+        patientName:    patient.name,
+        phoneNumber:    patient.phoneNumber,
+        doctorUserId:   doctor.userId,
+        firstName:      user.firstName,
+        lastName:       user.lastName,
+        concern:        booking.concern,
+        checkedInAt:    booking.checkedInAt,
+      })
+      .from(queueEntry)
+      .innerJoin(booking,          eq(queueEntry.bookingId,             booking.id))
+      .innerJoin(patient,          eq(booking.patientId,                patient.id))
+      .innerJoin(availability,     eq(booking.availabilityId,           availability.id))
+      .innerJoin(doctorDepartment, eq(availability.doctorDepartmentId,  doctorDepartment.id))
+      .innerJoin(doctor,           eq(doctorDepartment.doctorId,        doctor.id))
+      .innerJoin(user,             eq(doctor.userId,                    user.id))
+      .where(
+        and(
+          eq(queueEntry.organisationId, organisationId),
+          eq(queueEntry.queueDate,      date),
+          inArray(queueEntry.status,    ['waiting', 'skipped']),
+          ...(doctorUserId ? [eq(doctor.userId, doctorUserId)] : []),
+        ),
+      )
+      .orderBy(asc(queueEntry.position))
+      .limit(1);
+
+    const row = rows[0];
+    return row ? toDetail(row as QueueDetailRow) : null;
   }
 
   // ─── call ─────────────────────────────────────────────────────────────────────

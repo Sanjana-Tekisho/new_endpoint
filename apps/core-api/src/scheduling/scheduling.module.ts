@@ -40,6 +40,10 @@ import { CalendarController } from './infrastructure/http/calendar.controller.js
 import { WalkInController } from './infrastructure/http/walk-in.controller.js';
 import { QueueController } from './infrastructure/http/queue.controller.js';
 import { ReceptionCalendarController } from './infrastructure/http/reception-calendar.controller.js';
+import { DoctorScheduleController } from './infrastructure/http/doctor-schedule.controller.js';
+import { StatsController } from './infrastructure/http/stats.controller.js';
+import { STATS_REPOSITORY_PORT } from './domain/ports/outbound/stats-repository.port.js';
+import { DrizzleStatsRepository } from './infrastructure/persistence/drizzle-stats.repository.js';
 import { QUEUE_REPOSITORY_PORT } from './domain/ports/outbound/queue-repository.port.js';
 import { DrizzleQueueRepository } from './infrastructure/persistence/drizzle-queue.repository.js';
 
@@ -63,12 +67,13 @@ import { DrizzleQueueRepository } from './infrastructure/persistence/drizzle-que
     // ── Availability outbound adapters ──────────────────────────────────────
     { provide: AVAILABILITY_REPOSITORY_PORT, useClass: DrizzleAvailabilityRepository },
     { provide: QUEUE_REPOSITORY_PORT,        useClass: DrizzleQueueRepository },
+    { provide: STATS_REPOSITORY_PORT,        useClass: DrizzleStatsRepository },
 
     // ── Booking use cases ───────────────────────────────────────────────────
     { provide: BOOK_SLOT_USE_CASE,         useClass: BookSlotUseCase },
     { provide: CANCEL_BOOKING_USE_CASE,    useClass: CancelBookingUseCase },
     { provide: RESCHEDULE_BOOKING_USE_CASE, useClass: RescheduleBookingUseCase },
   ],
-  controllers: [BookingController, AvailabilityController, AvailabilityScheduleController, PublishedAvailabilityController, CalendarController, WalkInController, QueueController, ReceptionCalendarController],
+  controllers: [BookingController, AvailabilityController, AvailabilityScheduleController, PublishedAvailabilityController, CalendarController, WalkInController, QueueController, ReceptionCalendarController, DoctorScheduleController, StatsController],
 })
 export class SchedulingModule {}

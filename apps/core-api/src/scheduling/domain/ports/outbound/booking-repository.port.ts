@@ -31,6 +31,7 @@ export interface BookingRepositoryPort {
   reschedule(id: string, organizationId: string, newRange: TimeRange): Promise<Result<Booking, DomainError>>;
   bookWalkIn(input: BookWalkInInput): Promise<Result<Booking, DomainError>>;
   checkIn(id: string, organizationId: string, requestedByUserId: string): Promise<Result<Booking, DomainError>>;
+  markComplete(id: string, organizationId: string, requestedByUserId: string, remarks?: string): Promise<Result<Booking, DomainError>>;
 }
 
 export const BOOKING_REPOSITORY_PORT = Symbol('BookingRepositoryPort');

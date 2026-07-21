@@ -340,6 +340,40 @@ export class DrizzleBookingRepository implements BookingRepositoryPort {
     return err(new ValidationError('Reschedule not supported in this schema'));
   }
 
+  // ─── markComplete ────────────────────────────────────────────────────────────
+
+  async markComplete(
+    id: string,
+    organizationId: string,
+    requestedByUserId: string,
+    remarks?: string,
+  ): Promise<Result<Booking, DomainError>> {
+    const existing = await this.findById(id, organizationId);
+    if (!existing) return err(new NotFoundError('Booking', id));
+    if (existing.status !== 'CONFIRMED') {
+      return err(new ValidationError(`Cannot complete a ${existing.status.toLowerCase()} booking`));
+    }
+
+    const set: Record<string, unknown> = {
+      isVisited: true,
+      updatedAt: new Date(),
+      updatedBy: requestedByUserId,
+    };
+    if (remarks !== undefined) set['remarks'] = remarks;
+
+    const [updated] = await this.drizzle.db
+      .update(booking)
+      .set(set)
+      .where(eq(booking.id, id))
+      .returning({ id: booking.id });
+
+    if (!updated) return err(new NotFoundError('Booking', id));
+
+    const domain = await this.findById(id, organizationId);
+    if (!domain) return err(new NotFoundError('Booking', id));
+    return ok(domain);
+  }
+
   // ─── checkIn ─────────────────────────────────────────────────────────────────
 
   async checkIn(

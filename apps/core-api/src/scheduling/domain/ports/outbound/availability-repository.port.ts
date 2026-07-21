@@ -133,7 +133,8 @@ export interface ReceptionSlotEntry {
 export interface GetReceptionDayParams {
   readonly organisationId: string;
   readonly date:           Date;
-  readonly doctorId?:      string;
+  readonly doctorId?:      string;      // filters by doctor.id (PK)
+  readonly doctorUserId?:  string;      // filters by doctor.userId (user account UUID)
   readonly departmentId?:  string;
 }
 

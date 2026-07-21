@@ -46,10 +46,14 @@ const mockBookingRepo = {
   markAttended: async () => ok(mockBooking),
   checkIn: async () => ok(mockBooking),
   bookWalkIn: async () => ok(mockBooking),
+  markComplete: async () => ok(mockBooking),
 };
 
 const mockQueueRepo = {
-  enqueue: async () => ({}),
+  enqueue:          async () => ({}),
+  listByOrgAndDate: async () => [],
+  markDone:         async () => ({}),
+  getNext:          async () => null,
 };
 
 const mockConfig = { get: () => undefined } as unknown as ConfigService;

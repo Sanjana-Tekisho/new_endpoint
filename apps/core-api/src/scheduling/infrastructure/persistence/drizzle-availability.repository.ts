@@ -607,8 +607,9 @@ export class DrizzleAvailabilityRepository implements AvailabilityRepositoryPort
       eq(doctorDepartment.organisationId, params.organisationId),
       eq(availability.date, params.date),
     ];
-    if (params.doctorId)     conditions.push(eq(doctor.id,     params.doctorId));
-    if (params.departmentId) conditions.push(eq(department.id, params.departmentId));
+    if (params.doctorId)     conditions.push(eq(doctor.id,       params.doctorId));
+    if (params.doctorUserId) conditions.push(eq(doctor.userId,   params.doctorUserId));
+    if (params.departmentId) conditions.push(eq(department.id,   params.departmentId));
 
     const rows = await this.drizzle.db
       .select({

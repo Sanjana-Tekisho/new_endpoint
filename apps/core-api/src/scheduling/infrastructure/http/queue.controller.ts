@@ -70,6 +70,23 @@ export class QueueController {
     };
   }
 
+  // GET /api/v1/queue/next — must be declared BEFORE /:id routes
+  @Get('next')
+  @RequirePermission(Permission.BOOKINGS_READ.feature, Permission.BOOKINGS_READ.operation)
+  @ApiOperation({ summary: 'Get the next waiting patient in the queue' })
+  @ApiResponse({ status: 200, description: 'Next queue entry or null' })
+  async getNext(
+    @Req() req: FastifyRequest & { user: Principal },
+    @Query('date')     dateStr?: string,
+    @Query('doctorId') doctorUserId?: string,
+  ): Promise<QueueEntryResponse | null> {
+    const date = dateStr ? new Date(dateStr) : new Date();
+    date.setUTCHours(0, 0, 0, 0);
+
+    const entry = await this.queueRepo.getNext(req.user.organizationId!, date, doctorUserId);
+    return entry ? toEntryResponse(entry) : null;
+  }
+
   // PATCH /api/v1/queue/:id/call
   @Patch(':id/call')
   @RequirePermission(Permission.BOOKINGS_WRITE.feature, Permission.BOOKINGS_WRITE.operation)
