@@ -30,6 +30,7 @@ export const booking = pgTable('booking', {
                     .notNull()
                     .default('pending'),
   isVisited:      boolean('is_visited').notNull(),
+  checkedInAt:    tstz('checked_in_at'),
   concern:        varchar('concern',  { length: 255 }),
   remarks:        varchar('remarks',  { length: 500 }),
   createdAt:      tstz('created_at').notNull(),

@@ -51,6 +51,7 @@ export class BookSlotUseCase implements BookSlotUseCasePort {
       joinUrl:        null,
       answersJson:    command.answersJson,
       idempotencyKey: command.idempotencyKey,
+      checkedInAt:    null,
       createdAt:      now,
       updatedAt:      now,
     };

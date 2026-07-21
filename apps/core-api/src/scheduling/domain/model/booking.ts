@@ -16,6 +16,7 @@ export interface Booking {
   readonly joinUrl: string | null;
   readonly answersJson: Record<string, unknown>;
   readonly idempotencyKey: string;
+  readonly checkedInAt: Date | null;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 }

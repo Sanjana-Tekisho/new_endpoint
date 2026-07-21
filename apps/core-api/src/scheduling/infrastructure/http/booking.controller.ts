@@ -134,6 +134,17 @@ export class BookingController {
     return result.value as unknown as BookingResponse;
   }
 
+  @Patch(':id/check-in')
+  @ApiOperation({ summary: 'Mark patient as checked in for a confirmed booking' })
+  @ApiResponse({ status: 200, description: 'Patient checked in' })
+  @ApiResponse({ status: 404, description: 'Booking not found' })
+  @ApiResponse({ status: 409, description: 'Booking is not confirmed or already checked in' })
+  async checkIn(@Req() req: FastifyRequest & { user: Principal }, @Param('id') id: string): Promise<BookingResponse> {
+    const result = await this.bookingRepo.checkIn(id, req.user.organizationId!, req.user.userId);
+    if (!result.ok) throw mapDomainErrorToHttpException(result.error);
+    return result.value as unknown as BookingResponse;
+  }
+
   @Patch(':id/attended')
   @ApiOperation({ summary: 'Mark a confirmed booking as attended (Org Admin + Maintainer)' })
   @ApiResponse({ status: 200, description: 'Booking marked as attended' })

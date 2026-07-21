@@ -38,6 +38,7 @@ interface BookingJoinRow {
   endTime:        string;
   // doctor columns (nullable — left-join path)
   doctorUserId:   string | null;
+  checkedInAt:    Date | null;
 }
 
 // ─── Helper: combine a Date (date-only) + HH:mm:ss time string into a Date ──
@@ -83,6 +84,7 @@ export class DrizzleBookingRepository implements BookingRepositoryPort {
         startTime:      availability.startTime,
         endTime:        availability.endTime,
         doctorUserId:   doctor.userId,
+        checkedInAt:    booking.checkedInAt,
       })
       .from(booking)
       .innerJoin(patient,       eq(booking.patientId,           patient.id))
@@ -129,6 +131,7 @@ export class DrizzleBookingRepository implements BookingRepositoryPort {
         startTime:      availability.startTime,
         endTime:        availability.endTime,
         doctorUserId:   doctor.userId,
+        checkedInAt:    booking.checkedInAt,
       })
       .from(booking)
       .innerJoin(patient,          eq(booking.patientId,               patient.id))
@@ -172,6 +175,7 @@ export class DrizzleBookingRepository implements BookingRepositoryPort {
         startTime:      availability.startTime,
         endTime:        availability.endTime,
         doctorUserId:   doctor.userId,
+        checkedInAt:    booking.checkedInAt,
       })
       .from(booking)
       .innerJoin(patient,          eq(booking.patientId,               patient.id))
@@ -336,6 +340,35 @@ export class DrizzleBookingRepository implements BookingRepositoryPort {
     return err(new ValidationError('Reschedule not supported in this schema'));
   }
 
+  // ─── checkIn ─────────────────────────────────────────────────────────────────
+
+  async checkIn(
+    id: string,
+    organizationId: string,
+    requestedByUserId: string,
+  ): Promise<Result<Booking, DomainError>> {
+    const existing = await this.findById(id, organizationId);
+    if (!existing) return err(new NotFoundError('Booking', id));
+    if (existing.status !== 'CONFIRMED') {
+      return err(new ValidationError(`Cannot check in a ${existing.status.toLowerCase()} booking`));
+    }
+    if (existing.checkedInAt) {
+      return err(new ValidationError('Patient is already checked in'));
+    }
+
+    const [updated] = await this.drizzle.db
+      .update(booking)
+      .set({ checkedInAt: new Date(), updatedAt: new Date(), updatedBy: requestedByUserId })
+      .where(eq(booking.id, id))
+      .returning({ id: booking.id });
+
+    if (!updated) return err(new NotFoundError('Booking', id));
+
+    const domain = await this.findById(id, organizationId);
+    if (!domain) return err(new NotFoundError('Booking', id));
+    return ok(domain);
+  }
+
   // ─── bookWalkIn ──────────────────────────────────────────────────────────────
 
   async bookWalkIn(input: BookWalkInInput): Promise<Result<Booking, DomainError>> {
@@ -390,6 +423,7 @@ export class DrizzleBookingRepository implements BookingRepositoryPort {
       joinUrl:        null,
       answersJson:    {},
       idempotencyKey: row.bookingId,
+      checkedInAt:    row.checkedInAt ?? null,
       createdAt:      row.createdAt,
       updatedAt:      row.updatedAt ?? row.createdAt,
     };
