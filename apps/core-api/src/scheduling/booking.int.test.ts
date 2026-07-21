@@ -10,6 +10,7 @@ import { CANCEL_BOOKING_USE_CASE } from './domain/ports/inbound/cancel-booking.u
 import { RESCHEDULE_BOOKING_USE_CASE } from './domain/ports/inbound/reschedule-booking.use-case.js';
 import { ok, err, SlotConflictError, NotFoundError } from '../shared-kernel/domain/result.js';
 import { BOOKING_REPOSITORY_PORT } from './domain/ports/outbound/booking-repository.port.js';
+import { QUEUE_REPOSITORY_PORT } from './domain/ports/outbound/queue-repository.port.js';
 import type { Principal } from '../auth/domain/principal.js';
 import { Module } from '@nestjs/common';
 import supertest from 'supertest';
@@ -41,6 +42,14 @@ const mockBookingRepo = {
   save: async () => ok(mockBooking),
   updateStatus: async () => ok(mockBooking),
   reschedule: async () => ok(mockBooking),
+  markNoShow: async () => ok(mockBooking),
+  markAttended: async () => ok(mockBooking),
+  checkIn: async () => ok(mockBooking),
+  bookWalkIn: async () => ok(mockBooking),
+};
+
+const mockQueueRepo = {
+  enqueue: async () => ({}),
 };
 
 const mockConfig = { get: () => undefined } as unknown as ConfigService;
@@ -52,6 +61,7 @@ const mockConfig = { get: () => undefined } as unknown as ConfigService;
     { provide: CANCEL_BOOKING_USE_CASE, useValue: mockCancelBooking },
     { provide: RESCHEDULE_BOOKING_USE_CASE, useValue: mockRescheduleBooking },
     { provide: BOOKING_REPOSITORY_PORT, useValue: mockBookingRepo },
+    { provide: QUEUE_REPOSITORY_PORT, useValue: mockQueueRepo },
     { provide: ConfigService, useValue: mockConfig },
   ],
 })
