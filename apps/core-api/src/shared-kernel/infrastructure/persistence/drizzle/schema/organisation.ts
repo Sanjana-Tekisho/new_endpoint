@@ -1,9 +1,10 @@
-import { pgTable, uuid, varchar, boolean, integer, jsonb, timestamp, time, date } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, varchar, boolean, integer, jsonb, timestamp, time, date, type AnyPgColumn } from 'drizzle-orm/pg-core';
 
 const tstz = (col: string) => timestamp(col, { withTimezone: true, mode: 'date' });
 
 export const organisation = pgTable('organisation', {
   id:          uuid('id').primaryKey(),
+  parentId:    uuid('parent_id').references((): AnyPgColumn => organisation.id),
   tenantId:    uuid('tenant_id').notNull(),
   name:        varchar('name',         { length: 25 }).notNull(),
   city:        varchar('city',         { length: 255 }).notNull(),
