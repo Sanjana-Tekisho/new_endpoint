@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { eq, and, asc, desc } from 'drizzle-orm';
+import { eq, and, asc, desc, gte, lte, inArray } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { ok, err, NotFoundError, ValidationError } from '../../../shared-kernel/domain/result.js';
 import type { Result, DomainError } from '../../../shared-kernel/domain/result.js';
@@ -9,11 +9,29 @@ import type {
   AvailabilityOverrideDto,
   CreateScheduleInput,
   CreateOverrideInput,
+  FindOpenSlotsParams,
+  FindPublishedSlotsParams,
+  GetCalendarParams,
+  CalendarSlotEntry,
+  OpenSlot,
+  PublishedSlot,
+  ReceptionSlotEntry,
+  GetReceptionDayParams,
+  LeaveRequestDto,
+  CreateLeaveInput,
+  UpdateLeaveStatusInput,
+  ListLeaveParams,
 } from '../../domain/ports/outbound/availability-repository.port.js';
 import { DrizzleService } from '../../../shared-kernel/infrastructure/persistence/drizzle.service.js';
 import {
   availability,
   doctorDepartment,
+  booking,
+  doctor,
+  department,
+  user,
+  patient,
+  queueEntry,
 } from '../../../shared-kernel/infrastructure/persistence/drizzle/schema.js';
 
 // ─── Row types ────────────────────────────────────────────────────────────────
@@ -67,7 +85,8 @@ function toOverrideDto(
     available:      slot.isAvailable,
     startTime:      slot.startTime,
     endTime:        slot.endTime,
-    reason:         null,
+    overrideType:   slot.overrideType ?? 'other',
+    reason:         slot.reason ?? null,
     createdAt:      slot.createdAt,
   };
 }
@@ -91,6 +110,117 @@ function nextOccurrence(dayOfWeek: number): Date {
 @Injectable()
 export class DrizzleAvailabilityRepository implements AvailabilityRepositoryPort {
   constructor(private readonly drizzle: DrizzleService) {}
+
+  // ─── Open slots ────────────────────────────────────────────────────────────
+
+  async findOpenSlots(params: FindOpenSlotsParams): Promise<OpenSlot[]> {
+    // Step 1: All availability slots for this doctor in the date range.
+    // doctorDepartment.doctorId = doctor.id (the doctor table PK), and
+    // the availability.repository uses doctorId = ownerUserId (a pre-existing
+    // inconsistency). For this query we follow the booking repo's join pattern:
+    // doctorDepartment.doctorId references doctor.id, doctor.userId = user UUID.
+    // Here params.doctorUserId IS the user UUID (hostId from the controller),
+    // so we must join through the doctor table.
+    const slots = await this.drizzle.db
+      .select({
+        id:                 availability.id,
+        date:               availability.date,
+        startTime:          availability.startTime,
+        endTime:            availability.endTime,
+        doctorDepartmentId: availability.doctorDepartmentId,
+      })
+      .from(availability)
+      .innerJoin(
+        doctorDepartment,
+        eq(availability.doctorDepartmentId, doctorDepartment.id),
+      )
+      .where(
+        and(
+          eq(doctorDepartment.organisationId, params.organizationId),
+          eq(availability.isAvailable, true),
+          gte(availability.date, params.dateFrom),
+          lte(availability.date, params.dateTo),
+        ),
+      )
+      .orderBy(asc(availability.date));
+
+    if (slots.length === 0) return [];
+
+    // Step 2: Find confirmed bookings that have consumed any of these slots.
+    const slotIds = slots.map((s) => s.id);
+    const confirmedBookings = await this.drizzle.db
+      .select({ availabilityId: booking.availabilityId })
+      .from(booking)
+      .where(
+        and(
+          eq(booking.status, 'confirmed'),
+          inArray(booking.availabilityId, slotIds),
+        ),
+      );
+
+    const bookedIds = new Set(confirmedBookings.map((b) => b.availabilityId));
+
+    return slots.filter((s) => !bookedIds.has(s.id));
+  }
+
+  // ─── Patient-facing published slots ────────────────────────────────────────
+
+  async findPublishedSlots(params: FindPublishedSlotsParams): Promise<PublishedSlot[]> {
+    const conditions = [
+      eq(doctorDepartment.organisationId, params.organisationId),
+      eq(availability.isAvailable, true),
+      gte(availability.date, params.from),
+      lte(availability.date, params.to),
+    ];
+    if (params.doctorId)     conditions.push(eq(doctor.id,     params.doctorId));
+    if (params.departmentId) conditions.push(eq(department.id, params.departmentId));
+
+    const rows = await this.drizzle.db
+      .select({
+        slotId:         availability.id,
+        date:           availability.date,
+        startTime:      availability.startTime,
+        endTime:        availability.endTime,
+        doctorId:       doctor.id,
+        firstName:      user.firstName,
+        lastName:       user.lastName,
+        departmentId:   department.id,
+        departmentName: department.name,
+      })
+      .from(availability)
+      .innerJoin(doctorDepartment, eq(availability.doctorDepartmentId, doctorDepartment.id))
+      .innerJoin(doctor,           eq(doctorDepartment.doctorId,       doctor.id))
+      .innerJoin(user,             eq(doctor.userId,                   user.id))
+      .leftJoin(department,        eq(doctorDepartment.departmentId,   department.id))
+      .where(and(...conditions))
+      .orderBy(asc(availability.date), asc(availability.startTime));
+
+    if (rows.length === 0) return [];
+
+    // Exclude slots already booked (confirmed)
+    const slotIds = rows.map((r) => r.slotId);
+    const booked = await this.drizzle.db
+      .select({ availabilityId: booking.availabilityId })
+      .from(booking)
+      .where(and(eq(booking.status, 'confirmed'), inArray(booking.availabilityId, slotIds)));
+    const bookedIds = new Set(booked.map((b) => b.availabilityId));
+
+    return rows
+      .filter((r) => !bookedIds.has(r.slotId))
+      .map((r) => ({
+        slotId:     r.slotId,
+        date:       r.date,
+        startTime:  r.startTime,
+        endTime:    r.endTime,
+        doctor: {
+          id:   r.doctorId,
+          name: [r.firstName, r.lastName].filter(Boolean).join(' '),
+        },
+        department: r.departmentId
+          ? { id: r.departmentId, name: r.departmentName! }
+          : null,
+      }));
+  }
 
   // ─── Schedules ─────────────────────────────────────────────────────────────
 
@@ -431,9 +561,11 @@ export class DrizzleAvailabilityRepository implements AvailabilityRepositoryPort
         id:                 randomUUID(),
         doctorDepartmentId: dept.id,
         date:               input.date,
-        startTime:          input.startTime ?? '00:00:00',
-        endTime:            input.endTime   ?? '00:00:00',
-        isAvailable:        false,
+        startTime:          input.startTime ?? '00:00',
+        endTime:            input.endTime   ?? '23:59',
+        isAvailable:        input.available ?? false,
+        overrideType:       input.overrideType ?? 'other',
+        reason:             input.reason ?? null,
         createdAt:          now,
         createdBy:          input.ownerUserId,
         updatedAt:          now,
@@ -471,4 +603,287 @@ export class DrizzleAvailabilityRepository implements AvailabilityRepositoryPort
 
     return ok(undefined);
   }
+
+  // ─── Reception day view ────────────────────────────────────────────────────
+
+  async getReceptionDayView(params: GetReceptionDayParams): Promise<ReceptionSlotEntry[]> {
+    const conditions = [
+      eq(doctorDepartment.organisationId, params.organisationId),
+      eq(availability.date, params.date),
+    ];
+    if (params.doctorId)     conditions.push(eq(doctor.id,       params.doctorId));
+    if (params.doctorUserId) conditions.push(eq(doctor.userId,   params.doctorUserId));
+    if (params.departmentId) conditions.push(eq(department.id,   params.departmentId));
+
+    const rows = await this.drizzle.db
+      .select({
+        slotId:          availability.id,
+        date:            availability.date,
+        startTime:       availability.startTime,
+        endTime:         availability.endTime,
+        isAvailable:     availability.isAvailable,
+        doctorId:        doctor.id,
+        firstName:       user.firstName,
+        lastName:        user.lastName,
+        departmentId:    department.id,
+        departmentName:  department.name,
+        bookingId:       booking.id,
+        bookingStatus:   booking.status,
+        source:          booking.source,
+        concern:         booking.concern,
+        checkedInAt:     booking.checkedInAt,
+        isVisited:       booking.isVisited,
+        patientId:       patient.id,
+        patientName:     patient.name,
+        patientPhone:    patient.phoneNumber,
+        queueEntryId:    queueEntry.id,
+        queuePosition:   queueEntry.position,
+        queueStatus:     queueEntry.status,
+        calledAt:        queueEntry.calledAt,
+      })
+      .from(availability)
+      .innerJoin(doctorDepartment, eq(availability.doctorDepartmentId, doctorDepartment.id))
+      .innerJoin(doctor,           eq(doctorDepartment.doctorId,       doctor.id))
+      .innerJoin(user,             eq(doctor.userId,                   user.id))
+      .leftJoin(department,        eq(doctorDepartment.departmentId,   department.id))
+      .leftJoin(booking,           and(
+        eq(booking.availabilityId, availability.id),
+        inArray(booking.status, ['pending', 'confirmed', 'no_show']),
+      ))
+      .leftJoin(patient,           eq(booking.patientId,  patient.id))
+      .leftJoin(queueEntry,        eq(queueEntry.bookingId, booking.id))
+      .where(and(...conditions))
+      .orderBy(asc(availability.startTime), asc(doctor.id));
+
+    return rows.map((r) => ({
+      slotId:         r.slotId,
+      date:           r.date,
+      startTime:      r.startTime,
+      endTime:        r.endTime,
+      isAvailable:    r.isAvailable,
+      doctorId:       r.doctorId,
+      doctorName:     [r.firstName, r.lastName].filter(Boolean).join(' '),
+      departmentId:   r.departmentId   ?? null,
+      departmentName: r.departmentName ?? null,
+      bookingId:      r.bookingId      ?? null,
+      bookingStatus:  r.bookingStatus  ?? null,
+      source:         r.source         ?? null,
+      concern:        r.concern        ?? null,
+      checkedInAt:    r.checkedInAt    ?? null,
+      isVisited:      r.isVisited      ?? null,
+      patientId:      r.patientId      ?? null,
+      patientName:    r.patientName    ?? null,
+      patientPhone:   r.patientPhone   ?? null,
+      queueEntryId:   r.queueEntryId   ?? null,
+      queuePosition:  r.queuePosition  ?? null,
+      queueStatus:    r.queueStatus    ?? null,
+      calledAt:       r.calledAt       ?? null,
+    }));
+  }
+
+  // ─── Unified calendar view ─────────────────────────────────────────────────
+
+  async getCalendarView(params: GetCalendarParams): Promise<CalendarSlotEntry[]> {
+    const conditions = [
+      eq(doctorDepartment.organisationId, params.organisationId),
+      gte(availability.date, params.from),
+      lte(availability.date, params.to),
+    ];
+    if (params.doctorId)     conditions.push(eq(doctor.id,     params.doctorId));
+    if (params.departmentId) conditions.push(eq(department.id, params.departmentId));
+
+    const rows = await this.drizzle.db
+      .select({
+        slotId:         availability.id,
+        date:           availability.date,
+        startTime:      availability.startTime,
+        endTime:        availability.endTime,
+        isAvailable:    availability.isAvailable,
+        doctorId:       doctor.id,
+        firstName:      user.firstName,
+        lastName:       user.lastName,
+        departmentId:   department.id,
+        departmentName: department.name,
+        bookingId:      booking.id,
+        patientName:    patient.name,
+        bookingStatus:  booking.status,
+      })
+      .from(availability)
+      .innerJoin(doctorDepartment, eq(availability.doctorDepartmentId, doctorDepartment.id))
+      .innerJoin(doctor,           eq(doctorDepartment.doctorId,       doctor.id))
+      .innerJoin(user,             eq(doctor.userId,                   user.id))
+      .leftJoin(department,        eq(doctorDepartment.departmentId,   department.id))
+      .leftJoin(booking,           and(
+        eq(booking.availabilityId, availability.id),
+        inArray(booking.status, ['pending', 'confirmed', 'no_show']),
+      ))
+      .leftJoin(patient,           eq(booking.patientId, patient.id))
+      .where(and(...conditions))
+      .orderBy(asc(availability.date), asc(availability.startTime), asc(doctor.id));
+
+    return rows.map((r) => ({
+      slotId:         r.slotId,
+      date:           r.date,
+      startTime:      r.startTime,
+      endTime:        r.endTime,
+      isAvailable:    r.isAvailable,
+      doctorId:       r.doctorId,
+      doctorName:     [r.firstName, r.lastName].filter(Boolean).join(' '),
+      departmentId:   r.departmentId ?? null,
+      departmentName: r.departmentName ?? null,
+      bookingId:      r.bookingId ?? null,
+      patientName:    r.patientName ?? null,
+      bookingStatus:  r.bookingStatus ?? null,
+    }));
+  }
+
+  // ── Leave (doctor_leave collapsed into availability) ────────────────────────
+
+  async listLeave(params: ListLeaveParams): Promise<LeaveRequestDto[]> {
+    const conditions = [eq(availability.overrideType, 'leave')];
+    if (params.from)          conditions.push(gte(availability.date, params.from));
+    if (params.to)            conditions.push(lte(availability.date, params.to));
+    if (params.leaveStatus)   conditions.push(eq(availability.leaveStatus as never, params.leaveStatus));
+
+    const rows = await this.drizzle.db
+      .selectDistinctOn([availability.leaveGroupId], {
+        leaveGroupId:   availability.leaveGroupId,
+        doctorUserId:   user.id,
+        organisationId: doctorDepartment.organisationId,
+        date:           availability.date,
+        leaveType:      availability.leaveType,
+        leaveStatus:    availability.leaveStatus,
+        reason:         availability.reason,
+        approvedBy:     availability.approvedBy,
+        approvedAt:     availability.approvedAt,
+        createdAt:      availability.createdAt,
+        createdBy:      availability.createdBy,
+      })
+      .from(availability)
+      .innerJoin(doctorDepartment, eq(availability.doctorDepartmentId, doctorDepartment.id))
+      .innerJoin(doctor,           eq(doctorDepartment.doctorId, doctor.id))
+      .innerJoin(user,             eq(doctor.userId, user.id))
+      .where(and(...conditions))
+      .orderBy(availability.leaveGroupId, asc(availability.date));
+
+    return rows
+      .filter(r => r.leaveGroupId !== null)
+      .filter(r => !params.doctorUserId || r.doctorUserId === params.doctorUserId)
+      .map(r => this.toLeaveDto(r));
+  }
+
+  async createLeave(input: CreateLeaveInput): Promise<LeaveRequestDto> {
+    const leaveGroupId = randomUUID();
+    const dates = this.expandDateRange(input.startDate, input.endDate);
+
+    const rows = await this.drizzle.db.insert(availability).values(
+      dates.map(date => ({
+        id:                 randomUUID(),
+        doctorDepartmentId: input.doctorDepartmentId,
+        date,
+        startTime:          '00:00:00',
+        endTime:            '23:59:00',
+        isAvailable:        false,
+        overrideType:       'leave' as const,
+        reason:             input.reason ?? null,
+        leaveGroupId,
+        leaveType:          input.leaveType,
+        leaveStatus:        'pending' as const,
+        approvedBy:         null,
+        approvedAt:         null,
+        createdAt:          new Date(),
+        createdBy:          input.requestedByUserId,
+        updatedAt:          null,
+        updatedBy:          null,
+      })),
+    ).returning();
+
+    const first = rows[0]!;
+    return {
+      leaveGroupId,
+      doctorUserId:   input.doctorUserId,
+      organisationId: input.organisationId,
+      startDate:      input.startDate,
+      endDate:        input.endDate,
+      leaveType:      first.leaveType!,
+      reason:         first.reason ?? null,
+      leaveStatus:    first.leaveStatus!,
+      approvedBy:     null,
+      approvedAt:     null,
+      createdAt:      first.createdAt,
+      createdBy:      first.createdBy,
+    };
+  }
+
+  async updateLeaveStatus(leaveGroupId: string, organisationId: string, input: UpdateLeaveStatusInput): Promise<LeaveRequestDto | null> {
+    const rows = await this.drizzle.db
+      .update(availability)
+      .set({
+        leaveStatus: input.leaveStatus,
+        approvedBy:  input.approvedByUserId ?? null,
+        approvedAt:  input.approvedByUserId ? new Date() : null,
+        updatedAt:   new Date(),
+        updatedBy:   input.updatedByUserId,
+      })
+      .where(eq(availability.leaveGroupId, leaveGroupId))
+      .returning();
+
+    if (rows.length === 0) return null;
+    const first = rows[0]!;
+    const sorted = [...rows].sort((a, b) => (a.date as Date) > (b.date as Date) ? 1 : -1);
+    return {
+      leaveGroupId,
+      doctorUserId:   input.updatedByUserId,
+      organisationId,
+      startDate:      sorted[0]!.date as Date,
+      endDate:        sorted[sorted.length - 1]!.date as Date,
+      leaveType:      first.leaveType!,
+      reason:         first.reason ?? null,
+      leaveStatus:    first.leaveStatus!,
+      approvedBy:     first.approvedBy ?? null,
+      approvedAt:     first.approvedAt ?? null,
+      createdAt:      first.createdAt,
+      createdBy:      first.createdBy,
+    };
+  }
+
+  async cancelLeave(leaveGroupId: string, organisationId: string, updatedByUserId: string): Promise<LeaveRequestDto | null> {
+    return this.updateLeaveStatus(leaveGroupId, organisationId, {
+      leaveStatus:    'cancelled',
+      updatedByUserId,
+    });
+  }
+
+  private expandDateRange(start: Date, end: Date): Date[] {
+    const dates: Date[] = [];
+    const cur = new Date(start);
+    while (cur <= end) {
+      dates.push(new Date(cur));
+      cur.setDate(cur.getDate() + 1);
+    }
+    return dates;
+  }
+
+  private toLeaveDto(r: {
+    leaveGroupId: string | null; doctorUserId: string; organisationId: string;
+    date: Date; leaveType: string | null; leaveStatus: string | null;
+    reason: string | null; approvedBy: string | null; approvedAt: Date | null;
+    createdAt: Date; createdBy: string;
+  }): LeaveRequestDto {
+    return {
+      leaveGroupId:   r.leaveGroupId!,
+      doctorUserId:   r.doctorUserId,
+      organisationId: r.organisationId,
+      startDate:      r.date,
+      endDate:        r.date,
+      leaveType:      r.leaveType as LeaveRequestDto['leaveType'],
+      reason:         r.reason,
+      leaveStatus:    (r.leaveStatus ?? 'pending') as LeaveRequestDto['leaveStatus'],
+      approvedBy:     r.approvedBy,
+      approvedAt:     r.approvedAt,
+      createdAt:      r.createdAt,
+      createdBy:      r.createdBy,
+    };
+  }
+
 }

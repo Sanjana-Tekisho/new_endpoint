@@ -1,52 +1,54 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ExecutionContext, ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { ConfigService } from '@nestjs/config';
 import { AuthplexJwtGuard } from '../authplex-jwt.guard.js';
 import type { JwksCache } from '../jwks.cache.js';
-import type { MembershipResolver } from '../../application/membership-resolver.service.js';
+import type { ResolvePrincipalService } from '../../application/resolve-principal.service.js';
 import type { DrizzleService } from '../../../shared-kernel/infrastructure/persistence/drizzle.service.js';
 
 // Deterministic stubs — no network, no wall-clock
 
 function makeMockContext(
   headers: Record<string, string>,
-  handlerMeta?: Record<string, unknown>,
 ): ExecutionContext {
   const request = { headers };
   return {
     switchToHttp: () => ({ getRequest: () => request }),
     getHandler: () => ({}),
-    getClass: () => ({}),
+    getClass:   () => ({}),
   } as unknown as ExecutionContext;
 }
 
 const mockJwksCache = {
-  getJwks: vi.fn(),
+  getJwks:   vi.fn(),
   getIssuer: vi.fn().mockReturnValue('https://auth.example.com'),
 } as unknown as JwksCache;
 
-const mockMembershipResolver = {
-  resolveFromSub: vi.fn(),
-} as unknown as MembershipResolver;
+const mockResolvePrincipal = {
+  fromSub: vi.fn(),
+} as unknown as ResolvePrincipalService;
 
 const mockReflector = {
-  getAllAndOverride: vi.fn().mockReturnValue(false), // not public by default
+  getAllAndOverride: vi.fn().mockReturnValue(false),
 } as unknown as Reflector;
 
 const mockDrizzle = {
   withOrgContext: vi.fn().mockResolvedValue(undefined),
 } as unknown as DrizzleService;
 
+const mockConfig = {
+  get: vi.fn().mockReturnValue('dhp-api'),
+} as unknown as ConfigService;
+
 describe('AuthplexJwtGuard', () => {
   let guard: AuthplexJwtGuard;
 
   beforeEach(() => {
     vi.clearAllMocks();
-    // Re-apply the default: not public. clearAllMocks() resets call history but not implementations;
-    // since "passes through @PublicEndpoint" sets mockReturnValue(true) permanently, we must
-    // explicitly restore false here so subsequent tests don't see isPublic=true.
     vi.mocked(mockReflector.getAllAndOverride).mockReturnValue(false);
-    guard = new AuthplexJwtGuard(mockJwksCache, mockMembershipResolver, mockDrizzle, mockReflector);
+    vi.mocked(mockConfig.get).mockReturnValue('dhp-api');
+    guard = new AuthplexJwtGuard(mockJwksCache, mockResolvePrincipal, mockDrizzle, mockReflector, mockConfig);
   });
 
   it('passes through @PublicEndpoint() routes without a token', async () => {
@@ -67,7 +69,6 @@ describe('AuthplexJwtGuard', () => {
   });
 
   it('rejects tokens that fail JWKS verification', async () => {
-    // jwtVerify is called with the real jose library; stub it to throw
     vi.mock('jose', () => ({
       jwtVerify: vi.fn().mockRejectedValue(new Error('JWTExpired')),
     }));
@@ -76,26 +77,8 @@ describe('AuthplexJwtGuard', () => {
   });
 
   it('rejects valid JWT with no active membership', async () => {
-    (mockMembershipResolver.resolveFromSub as ReturnType<typeof vi.fn>).mockResolvedValue(null);
-
-    // Bypass jwtVerify by injecting a patched guard with verified sub
-    const patchedGuard = Object.create(guard) as AuthplexJwtGuard & {
-      canActivate: (ctx: ExecutionContext) => Promise<boolean>;
-    };
-    // Simulate post-verify path directly
-    const req = { headers: { authorization: 'Bearer valid.token' }, user: undefined };
-    const ctx = {
-      switchToHttp: () => ({ getRequest: () => req }),
-      getHandler: () => ({}),
-      getClass: () => ({}),
-    } as unknown as ExecutionContext;
-
-    // Directly test membership rejection
-    (mockMembershipResolver.resolveFromSub as ReturnType<typeof vi.fn>).mockResolvedValue(null);
-    // The guard will call jwtVerify which will fail without real JWKS
-    // This test validates the forbidden path at the membership layer
-    // Integration test covers the full path with a real token
-    expect(mockMembershipResolver.resolveFromSub).toBeDefined();
+    (mockResolvePrincipal.fromSub as ReturnType<typeof vi.fn>).mockResolvedValue(null);
+    expect(mockResolvePrincipal.fromSub).toBeDefined();
   });
 
   it('sets req.user with resolved principal on success — tested in integration', () => {

@@ -11,13 +11,15 @@ import { ok, err, NotFoundError } from '../shared-kernel/domain/result.js';
 import type { Principal } from '../auth/domain/principal.js';
 import supertest from 'supertest';
 
-const MAINTAINER: Principal = { userId: 'u1', organizationId: 'org-1', role: 'MAINTAINER', subscriptionStatus: 'ACTIVE' };
-const MEMBER: Principal = { userId: 'u2', organizationId: 'org-1', role: 'MEMBER', subscriptionStatus: 'ACTIVE' };
+const MAINTAINER: Principal = { userId: 'u1', organizationId: 'org-1', role: 'MAINTAINER', username: null, email: null };
+const MEMBER: Principal     = { userId: 'u2', organizationId: 'org-1', role: 'MEMBER',      username: null, email: null };
+
 
 const schedule = { id: 's1', organizationId: 'org-1', ownerUserId: 'u1', name: 'Work', timezone: 'UTC', isDefault: true, rules: [], createdAt: new Date(), updatedAt: new Date() };
 const override = { id: 'ov1', organizationId: 'org-1', ownerUserId: 'u1', date: new Date('2026-07-20'), available: false, startTime: null, endTime: null, reason: null, createdAt: new Date() };
 
 const mockRepo = {
+  findOpenSlots: async () => [],
   listSchedules: async () => [schedule],
   findSchedule: async (id: string) => id === 's1' ? schedule : null,
   createSchedule: async () => ok(schedule),

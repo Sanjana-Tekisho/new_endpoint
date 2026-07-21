@@ -1,6 +1,7 @@
 import type { TimeRange } from './time-range.js';
 
-export type BookingStatus = 'CONFIRMED' | 'CANCELLED' | 'RESCHEDULED' | 'PENDING';
+export type BookingStatus = 'CONFIRMED' | 'CANCELLED' | 'RESCHEDULED' | 'PENDING' | 'NO_SHOW';
+export type BookingSource = 'voice_agent' | 'whatsapp' | 'chatbot' | 'web' | 'walk_in';
 
 export interface Booking {
   readonly id: string;
@@ -11,9 +12,11 @@ export interface Booking {
   readonly guestName: string;
   readonly timeRange: TimeRange;
   readonly status: BookingStatus;
+  readonly source: BookingSource;
   readonly joinUrl: string | null;
   readonly answersJson: Record<string, unknown>;
   readonly idempotencyKey: string;
+  readonly checkedInAt: Date | null;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 }

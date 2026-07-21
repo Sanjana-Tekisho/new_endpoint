@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { BookingController } from '../http/booking.controller.js';
 import { ok, err, SlotConflictError, NotFoundError } from '../../../shared-kernel/domain/result.js';
 import type { BookSlotUseCasePort } from '../../domain/ports/inbound/book-slot.use-case.js';
@@ -41,7 +42,7 @@ function makeBooking(): Booking {
 }
 
 function makeReq(userId = 'u1'): { user: Principal } {
-  return { user: { userId, organizationId: 'org-1', role: 'ADMIN', subscriptionStatus: 'ACTIVE' } };
+  return { user: { userId, organizationId: 'org-1', role: 'MAINTAINER', username: null, email: null } };
 }
 
 const VALID_CREATE = {
@@ -50,6 +51,7 @@ const VALID_CREATE = {
   guestEmail: 'guest@example.com',
   guestName: 'Guest User',
   startsAt: '2026-07-15T09:00:00.000Z',
+  endsAt: '2026-07-15T09:30:00.000Z',
   appointmentType: 'online',
   idempotencyKey: 'key-123',
 };
@@ -61,12 +63,14 @@ describe('BookingController — unit', () => {
   let bookingRepo: BookingRepositoryPort;
   let controller: BookingController;
 
+  const mockConfig = { get: vi.fn().mockReturnValue(undefined) } as unknown as ConfigService;
+
   beforeEach(() => {
     bookSlot = makeBookSlot();
     cancelBooking = makeCancelBooking();
     rescheduleBooking = makeRescheduleBooking();
     bookingRepo = makeBookingRepo();
-    controller = new BookingController(bookSlot, cancelBooking, rescheduleBooking, bookingRepo);
+    controller = new BookingController(bookSlot, cancelBooking, rescheduleBooking, bookingRepo, mockConfig);
   });
 
   // ── create ─────────────────────────────────────────────────────────────────

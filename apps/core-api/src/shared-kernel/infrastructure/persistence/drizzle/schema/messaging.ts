@@ -4,7 +4,8 @@ const tstz = (col: string) => timestamp(col, { withTimezone: true, mode: 'date' 
 
 export const chatLog = pgTable('chat_log', {
   id:             uuid('id').primaryKey(),
-  bookingId:      uuid('booking_id').notNull(),
+  bookingId:      uuid('booking_id'),
+  enquiryId:      uuid('enquiry_id'),
   providerType:   varchar('provider_type', { length: 15 }).notNull(),
   bookingType:    varchar('booking_type',  { length: 10 })
                     .$type<'booking' | 'enquiry'>()

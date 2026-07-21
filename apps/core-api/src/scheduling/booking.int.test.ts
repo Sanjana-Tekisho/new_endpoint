@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { Test } from '@nestjs/testing';
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Reflector } from '@nestjs/core';
+import { ConfigService } from '@nestjs/config';
 import { RbacGuard } from '../auth/infrastructure/rbac.guard.js';
 import { BookingController } from './infrastructure/http/booking.controller.js';
 import { BOOK_SLOT_USE_CASE } from './domain/ports/inbound/book-slot.use-case.js';
@@ -9,12 +10,14 @@ import { CANCEL_BOOKING_USE_CASE } from './domain/ports/inbound/cancel-booking.u
 import { RESCHEDULE_BOOKING_USE_CASE } from './domain/ports/inbound/reschedule-booking.use-case.js';
 import { ok, err, SlotConflictError, NotFoundError } from '../shared-kernel/domain/result.js';
 import { BOOKING_REPOSITORY_PORT } from './domain/ports/outbound/booking-repository.port.js';
+import { QUEUE_REPOSITORY_PORT } from './domain/ports/outbound/queue-repository.port.js';
 import type { Principal } from '../auth/domain/principal.js';
 import { Module } from '@nestjs/common';
 import supertest from 'supertest';
 
-const MAINTAINER: Principal = { userId: 'u1', organizationId: 'org-1', role: 'MAINTAINER', subscriptionStatus: 'ACTIVE' };
-const MEMBER: Principal = { userId: 'u2', organizationId: 'org-1', role: 'MEMBER', subscriptionStatus: 'ACTIVE' };
+const MAINTAINER: Principal = { userId: 'u1', organizationId: 'org-1', role: 'MAINTAINER', username: null, email: null };
+const MEMBER: Principal     = { userId: 'u2', organizationId: 'org-1', role: 'MEMBER',      username: null, email: null };
+
 
 const mockBooking = {
   id: 'b1', organizationId: 'org-1', hostId: 'h1', meetingTypeId: 'mt1',
@@ -40,7 +43,21 @@ const mockBookingRepo = {
   save: async () => ok(mockBooking),
   updateStatus: async () => ok(mockBooking),
   reschedule: async () => ok(mockBooking),
+  markNoShow: async () => ok(mockBooking),
+  markAttended: async () => ok(mockBooking),
+  checkIn: async () => ok(mockBooking),
+  bookWalkIn: async () => ok(mockBooking),
+  markComplete: async () => ok(mockBooking),
 };
+
+const mockQueueRepo = {
+  enqueue:          async () => ({}),
+  listByOrgAndDate: async () => [],
+  markDone:         async () => ({}),
+  getNext:          async () => null,
+};
+
+const mockConfig = { get: () => undefined } as unknown as ConfigService;
 
 @Module({
   controllers: [BookingController],
@@ -49,6 +66,8 @@ const mockBookingRepo = {
     { provide: CANCEL_BOOKING_USE_CASE, useValue: mockCancelBooking },
     { provide: RESCHEDULE_BOOKING_USE_CASE, useValue: mockRescheduleBooking },
     { provide: BOOKING_REPOSITORY_PORT, useValue: mockBookingRepo },
+    { provide: QUEUE_REPOSITORY_PORT, useValue: mockQueueRepo },
+    { provide: ConfigService, useValue: mockConfig },
   ],
 })
 class BookingTestModule {}
@@ -71,6 +90,7 @@ const VALID_BOOKING = {
   guestEmail: 'guest@example.com',
   guestName: 'Guest User',
   startsAt: '2026-07-15T09:00:00.000Z',
+  endsAt: '2026-07-15T09:30:00.000Z',
   appointmentType: 'online',
   idempotencyKey: 'idem-key-1',
 };

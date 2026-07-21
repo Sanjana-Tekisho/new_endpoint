@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { eq, and } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
-import type { SubscriptionStatus } from '@dhp/types';
 import type { MemberRole } from '../../../organization/domain/model/org-member.js';
 import { DrizzleService } from '../../../shared-kernel/infrastructure/persistence/drizzle.service.js';
 import {
@@ -31,7 +30,7 @@ export class DrizzleAuthProvisionRepository implements AuthProvisionPort {
       .innerJoin(roleTable,     eq(userRole.roleId,         roleTable.id))
       .innerJoin(organisation,  eq(userRole.organisationId, organisation.id))
       .innerJoin(userTable,     eq(userRole.userId,         userTable.id))
-      .where(eq(userRole.userId, sub))
+      .where(and(eq(userTable.id, sub), eq(userRole.isActive, true)))
       .limit(1);
 
     if (!row?.userId) return null;
@@ -43,7 +42,6 @@ export class DrizzleAuthProvisionRepository implements AuthProvisionPort {
       userId:             row.userId,
       organizationId:     role === 'SUPER_ADMIN' ? null : row.organisationId,
       role,
-      subscriptionStatus: 'ACTIVE' as SubscriptionStatus,
       username,
       email:              row.email ?? null,
     };
@@ -128,7 +126,6 @@ export class DrizzleAuthProvisionRepository implements AuthProvisionPort {
       userId:             input.sub,
       organizationId:     orgId,
       role:               'ADMIN' as MemberRole,
-      subscriptionStatus: 'ACTIVE' as SubscriptionStatus,
       username:           input.name,
       email:              input.email,
     };

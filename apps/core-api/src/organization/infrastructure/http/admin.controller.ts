@@ -1,6 +1,5 @@
 import { Controller, Get, Post, Patch, Delete, Put, Body, Param, Query, HttpCode, HttpStatus, Inject } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
-import { z } from 'zod';
 import { RequireRoles } from '../../../auth/infrastructure/rbac.guard.js';
 import { mapDomainErrorToHttpException } from '../../../shared-kernel/infrastructure/http/error-mapper.js';
 import { NotFoundError } from '../../../shared-kernel/domain/result.js';
@@ -12,29 +11,12 @@ import type { CreateOrganizationUseCasePort } from '../../domain/ports/inbound/c
 import { CREATE_ORGANIZATION_USE_CASE } from '../../domain/ports/inbound/create-organization.use-case.js';
 import type { FeatureFlagRepositoryPort } from '../../domain/ports/outbound/feature-flag-repository.port.js';
 import { FEATURE_FLAG_REPOSITORY_PORT } from '../../domain/ports/outbound/feature-flag-repository.port.js';
-
-const UpsertFlagSchema = z.object({
-  enabled: z.boolean(),
-  payload: z.record(z.unknown()).optional().default({}),
-});
-
-const CreateOrgSchema = z.object({
-  slug: z.string().min(2).max(48).regex(/^[a-z0-9-]+$/),
-  name: z.string().min(1).max(200),
-  founderEmail: z.string().email().optional().default('admin@dhp.app'),
-});
-const UpdateOrgSchema = z.object({
-  name: z.string().min(1).max(200).optional(),
-  senderDisplayName: z.string().max(100).nullable().optional(),
-});
-const AssignAdminSchema = z.object({
-  userId: z.string().uuid(),
-  email: z.string().email(),
-});
-const PaginationSchema = z.object({
-  page: z.coerce.number().int().positive().default(1),
-  limit: z.coerce.number().int().min(1).max(100).default(20),
-});
+import { PaginationQuerySchema } from '../../../shared-kernel/infrastructure/http/dto/pagination.dto.js';
+import { AdminCreateOrgRequestSchema, AdminUpdateOrgRequestSchema, AssignAdminRequestSchema } from './dto/admin.request.js';
+import { UpsertFeatureFlagRequestSchema } from './dto/feature-flag.request.js';
+import type { OrganizationResponse, DashboardStatsResponse, PaginatedOrgsResponse } from './dto/organization.response.js';
+import type { MemberResponse } from './dto/member.response.js';
+import type { FeatureFlagResponse } from './dto/feature-flag.response.js';
 
 @ApiTags('Admin')
 @ApiBearerAuth()
@@ -43,56 +25,58 @@ const PaginationSchema = z.object({
 export class AdminController {
   constructor(
     @Inject(ORGANIZATION_REPOSITORY_PORT) private readonly orgRepo: OrganizationRepositoryPort,
-    @Inject(ORG_MEMBER_REPOSITORY_PORT) private readonly membershipRepo: OrgMemberRepositoryPort,
+    @Inject(ORG_MEMBER_REPOSITORY_PORT)   private readonly membershipRepo: OrgMemberRepositoryPort,
     @Inject(CREATE_ORGANIZATION_USE_CASE) private readonly createOrg: CreateOrganizationUseCasePort,
     @Inject(FEATURE_FLAG_REPOSITORY_PORT) private readonly flagRepo: FeatureFlagRepositoryPort,
   ) {}
 
   @Get('stats')
   @ApiOperation({ summary: 'Dashboard stats (Super Admin)' })
-  async getStats(): Promise<unknown> {
-    return this.orgRepo.getDashboardStats();
+  async getStats(): Promise<DashboardStatsResponse> {
+    const result = await this.orgRepo.getDashboardStats();
+    return result as unknown as DashboardStatsResponse;
   }
 
   @Get('organizations')
   @ApiOperation({ summary: 'List all organizations (Super Admin)' })
-  async listOrgs(@Query() query: unknown): Promise<unknown> {
-    const { page, limit } = PaginationSchema.parse(query);
-    return this.orgRepo.listAll(page, limit);
+  async listOrgs(@Query() query: unknown): Promise<PaginatedOrgsResponse> {
+    const { page, limit } = PaginationQuerySchema.parse(query);
+    const result          = await this.orgRepo.listAll(page, limit);
+    return result as unknown as PaginatedOrgsResponse;
   }
 
   @Post('organizations')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Create organization (Super Admin)' })
-  async createOrgHandler(@Body() body: unknown): Promise<unknown> {
-    const parsed = CreateOrgSchema.safeParse(body);
+  async createOrgHandler(@Body() body: unknown): Promise<OrganizationResponse> {
+    const parsed = AdminCreateOrgRequestSchema.safeParse(body);
     if (!parsed.success) throw mapDomainErrorToHttpException({ code: 'VALIDATION_ERROR', message: 'Invalid payload', details: parsed.error.flatten() });
     const result = await this.createOrg.execute({
-      slug: parsed.data.slug,
-      name: parsed.data.name,
+      slug:          parsed.data.slug,
+      name:          parsed.data.name,
       founderUserId: 'system',
-      founderEmail: parsed.data.founderEmail,
+      founderEmail:  parsed.data.founderEmail,
     });
     if (!result.ok) throw mapDomainErrorToHttpException(result.error);
-    return result.value;
+    return result.value as unknown as OrganizationResponse;
   }
 
   @Get('organizations/:id')
   @ApiOperation({ summary: 'Get organization (Super Admin)' })
-  async getOrg(@Param('id') id: string): Promise<unknown> {
+  async getOrg(@Param('id') id: string): Promise<OrganizationResponse> {
     const org = await this.orgRepo.findById(id);
     if (!org) throw mapDomainErrorToHttpException(new NotFoundError('Organization', id));
-    return org;
+    return org as unknown as OrganizationResponse;
   }
 
   @Patch('organizations/:id')
   @ApiOperation({ summary: 'Update organization (Super Admin)' })
-  async updateOrg(@Param('id') id: string, @Body() body: unknown): Promise<unknown> {
-    const parsed = UpdateOrgSchema.safeParse(body);
+  async updateOrg(@Param('id') id: string, @Body() body: unknown): Promise<OrganizationResponse> {
+    const parsed = AdminUpdateOrgRequestSchema.safeParse(body);
     if (!parsed.success) throw mapDomainErrorToHttpException({ code: 'VALIDATION_ERROR', message: 'Invalid payload' });
     const result = await this.orgRepo.update(id, parsed.data);
     if (!result.ok) throw mapDomainErrorToHttpException(result.error);
-    return result.value;
+    return result.value as unknown as OrganizationResponse;
   }
 
   @Delete('organizations/:id')
@@ -105,19 +89,20 @@ export class AdminController {
 
   @Get('organizations/:orgId/admins')
   @ApiOperation({ summary: 'List org admins (Super Admin)' })
-  async listAdmins(@Param('orgId') orgId: string): Promise<unknown> {
-    return this.membershipRepo.listAdminsByOrg(orgId);
+  async listAdmins(@Param('orgId') orgId: string): Promise<MemberResponse[]> {
+    const result = await this.membershipRepo.listAdminsByOrg(orgId);
+    return result as unknown as MemberResponse[];
   }
 
   @Post('organizations/:orgId/admins')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Assign org admin (Super Admin)' })
-  async assignAdmin(@Param('orgId') orgId: string, @Body() body: unknown): Promise<unknown> {
-    const parsed = AssignAdminSchema.safeParse(body);
+  async assignAdmin(@Param('orgId') orgId: string, @Body() body: unknown): Promise<MemberResponse> {
+    const parsed = AssignAdminRequestSchema.safeParse(body);
     if (!parsed.success) throw mapDomainErrorToHttpException({ code: 'VALIDATION_ERROR', message: 'Invalid payload' });
     const result = await this.membershipRepo.assignAdmin(orgId, parsed.data.userId, parsed.data.email);
     if (!result.ok) throw mapDomainErrorToHttpException(result.error);
-    return result.value;
+    return result.value as unknown as MemberResponse;
   }
 
   @Delete('organizations/:orgId/admins/:userId')
@@ -128,12 +113,11 @@ export class AdminController {
     if (!result.ok) throw mapDomainErrorToHttpException(result.error);
   }
 
-  // ── Feature Flags (per-org, Super Admin) ──────────────────────────────────
-
   @Get('organizations/:orgId/feature-flags')
   @ApiOperation({ summary: 'List feature flags for an org (Super Admin)' })
-  async listOrgFlags(@Param('orgId') orgId: string): Promise<unknown> {
-    return this.flagRepo.listByOrg(orgId);
+  async listOrgFlags(@Param('orgId') orgId: string): Promise<FeatureFlagResponse[]> {
+    const result = await this.flagRepo.listByOrg(orgId);
+    return result as unknown as FeatureFlagResponse[];
   }
 
   @Put('organizations/:orgId/feature-flags/:key')
@@ -142,11 +126,11 @@ export class AdminController {
     @Param('orgId') orgId: string,
     @Param('key') key: string,
     @Body() body: unknown,
-  ): Promise<unknown> {
-    const parsed = UpsertFlagSchema.safeParse(body);
+  ): Promise<FeatureFlagResponse> {
+    const parsed = UpsertFeatureFlagRequestSchema.safeParse(body);
     if (!parsed.success) throw mapDomainErrorToHttpException({ code: 'VALIDATION_ERROR', message: 'Invalid payload' });
     const result = await this.flagRepo.upsert(orgId, key, parsed.data.enabled, parsed.data.payload);
     if (!result.ok) throw mapDomainErrorToHttpException(result.error);
-    return result.value;
+    return result.value as unknown as FeatureFlagResponse;
   }
 }

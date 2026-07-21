@@ -30,7 +30,7 @@ function makeFlag(overrides: Partial<FeatureFlag> = {}): FeatureFlag {
 }
 
 function makeReq(organizationId = 'org-1'): { user: Principal } {
-  return { user: { userId: 'u1', organizationId, role: 'ADMIN', subscriptionStatus: 'ACTIVE' } };
+  return { user: { userId: 'u1', organizationId, role: 'MAINTAINER', username: null, email: null } };
 }
 
 describe('FeatureFlagsController — unit', () => {

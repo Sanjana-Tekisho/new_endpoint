@@ -11,6 +11,14 @@ export interface ListBookingsFilter {
   readonly to?: Date;
 }
 
+export interface BookWalkInInput {
+  readonly availabilityId: string;
+  readonly patientId:      string;
+  readonly organisationId: string;
+  readonly concern?:       string;
+  readonly requestedByUserId: string;
+}
+
 export interface BookingRepositoryPort {
   findById(id: string, organizationId: string): Promise<Booking | null>;
   findByIdempotencyKey(key: string, organizationId: string): Promise<Booking | null>;
@@ -18,7 +26,12 @@ export interface BookingRepositoryPort {
   listByOrg(filter: ListBookingsFilter): Promise<Booking[]>;
   save(booking: Booking): Promise<Result<Booking, DomainError>>;
   updateStatus(id: string, organizationId: string, status: Booking['status']): Promise<Result<Booking, DomainError>>;
+  markNoShow(id: string, organizationId: string, requestedByUserId: string): Promise<Result<Booking, DomainError>>;
+  markAttended(id: string, organizationId: string, requestedByUserId: string): Promise<Result<Booking, DomainError>>;
   reschedule(id: string, organizationId: string, newRange: TimeRange): Promise<Result<Booking, DomainError>>;
+  bookWalkIn(input: BookWalkInInput): Promise<Result<Booking, DomainError>>;
+  checkIn(id: string, organizationId: string, requestedByUserId: string): Promise<Result<Booking, DomainError>>;
+  markComplete(id: string, organizationId: string, requestedByUserId: string, remarks?: string): Promise<Result<Booking, DomainError>>;
 }
 
 export const BOOKING_REPOSITORY_PORT = Symbol('BookingRepositoryPort');

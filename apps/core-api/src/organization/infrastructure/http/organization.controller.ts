@@ -14,7 +14,6 @@ import {
 import { PublicEndpoint } from '../../../auth/infrastructure/public-endpoint.decorator.js';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { RequireRoles } from '../../../auth/infrastructure/rbac.guard.js';
-import { z } from 'zod';
 import type { FastifyRequest } from 'fastify';
 import type { CreateOrganizationUseCasePort } from '../../domain/ports/inbound/create-organization.use-case.js';
 import { CREATE_ORGANIZATION_USE_CASE } from '../../domain/ports/inbound/create-organization.use-case.js';
@@ -31,34 +30,10 @@ import { ORG_MEMBER_REPOSITORY_PORT } from '../../domain/ports/outbound/org-memb
 import { mapDomainErrorToHttpException } from '../../../shared-kernel/infrastructure/http/error-mapper.js';
 import { NotFoundError, ForbiddenError } from '../../../shared-kernel/domain/result.js';
 import type { Principal } from '../../../auth/domain/principal.js';
-
-const CreateOrgSchema = z.object({
-  slug: z.string().min(2).max(48),
-  name: z.string().min(1).max(200),
-  founderEmail: z.string().email().optional(),
-});
-
-const UpdateOrgSchema = z.object({
-  name: z.string().min(1).max(200).optional(),
-  slug: z.string().min(2).max(48).regex(/^[a-z0-9-]+$/, 'slug must be lowercase letters, numbers, and hyphens').optional(),
-  senderDisplayName: z.string().max(100).nullable().optional(),
-});
-
-const InviteMemberSchema = z.object({
-  email: z.string().email(),
-  role: z.enum(['ADMIN', 'MAINTAINER', 'MEMBER']),
-});
-
-const ChangeMemberRoleSchema = z.object({
-  role: z.enum(['ADMIN', 'MAINTAINER', 'MEMBER']),
-});
-
-const AcceptInviteSchema = z.object({
-  acceptingUserId: z.string().uuid(),
-  acceptingEmail: z.string().email(),
-  username: z.string().min(1).max(80),
-  timezone: z.string().min(1).max(100).optional().default('UTC'),
-});
+import { CreateOrgRequestSchema, UpdateOrgRequestSchema } from './dto/organization.request.js';
+import { InviteMemberRequestSchema, AcceptInviteRequestSchema, ChangeMemberRoleRequestSchema } from './dto/member.request.js';
+import type { OrganizationResponse, SetupStatusResponse } from './dto/organization.response.js';
+import type { MemberResponse, InvitePreviewResponse } from './dto/member.response.js';
 
 @ApiTags('Organizations')
 @ApiBearerAuth()
@@ -88,78 +63,59 @@ export class OrganizationController {
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Create a new organization' })
   @ApiResponse({ status: 201, description: 'Organization created' })
-  async create(@Req() req: FastifyRequest & { user: Principal }, @Body() body: unknown): Promise<unknown> {
-    const parsed = CreateOrgSchema.safeParse(body);
+  async create(@Req() req: FastifyRequest & { user: Principal }, @Body() body: unknown): Promise<OrganizationResponse> {
+    const parsed = CreateOrgRequestSchema.safeParse(body);
     if (!parsed.success) {
-      throw mapDomainErrorToHttpException({
-        code: 'VALIDATION_ERROR',
-        message: 'Invalid payload',
-        details: parsed.error.flatten(),
-      });
+      throw mapDomainErrorToHttpException({ code: 'VALIDATION_ERROR', message: 'Invalid payload', details: parsed.error.flatten() });
     }
-
     const principal = req.user;
-    const result = await this.createOrg.execute({
-      slug: parsed.data.slug,
-      name: parsed.data.name,
+    const result    = await this.createOrg.execute({
+      slug:          parsed.data.slug,
+      name:          parsed.data.name,
       founderUserId: principal.userId,
-      // Use provided email or a placeholder — UserRepository lookup is a team task
-      founderEmail: parsed.data.founderEmail ?? 'unknown@dhp.app',
+      founderEmail:  parsed.data.founderEmail ?? 'unknown@dhp.app',
     });
-
     if (!result.ok) throw mapDomainErrorToHttpException(result.error);
-    return result.value;
+    return result.value as unknown as OrganizationResponse;
   }
 
   @Get('me')
   @ApiOperation({ summary: 'Get current organization' })
-  async getMyOrg(@Req() req: FastifyRequest & { user: Principal }): Promise<unknown> {
-    const principal = req.user;
-    const orgId = this.requireOrgId(principal);
-    const org = await this.orgRepo.findById(orgId);
-    if (!org) {
-      throw mapDomainErrorToHttpException(new NotFoundError('Organization', orgId));
-    }
-    return org;
+  async getMyOrg(@Req() req: FastifyRequest & { user: Principal }): Promise<OrganizationResponse> {
+    const orgId = this.requireOrgId(req.user);
+    const org   = await this.orgRepo.findById(orgId);
+    if (!org) throw mapDomainErrorToHttpException(new NotFoundError('Organization', orgId));
+    return org as unknown as OrganizationResponse;
   }
 
   @Patch('me')
   @ApiOperation({ summary: 'Update current organization' })
-  async updateMyOrg(@Req() req: FastifyRequest & { user: Principal }, @Body() body: unknown): Promise<unknown> {
-    const parsed = UpdateOrgSchema.safeParse(body);
+  async updateMyOrg(@Req() req: FastifyRequest & { user: Principal }, @Body() body: unknown): Promise<OrganizationResponse> {
+    const parsed = UpdateOrgRequestSchema.safeParse(body);
     if (!parsed.success) {
-      throw mapDomainErrorToHttpException({
-        code: 'VALIDATION_ERROR',
-        message: 'Invalid payload',
-        details: parsed.error.flatten(),
-      });
+      throw mapDomainErrorToHttpException({ code: 'VALIDATION_ERROR', message: 'Invalid payload', details: parsed.error.flatten() });
     }
-
-    const principal = req.user;
-    const orgId = this.requireOrgId(principal);
+    const orgId = this.requireOrgId(req.user);
     const patch: { name?: string; slug?: string; senderDisplayName?: string | null } = {};
-    if (parsed.data.name !== undefined) patch.name = parsed.data.name;
-    if (parsed.data.slug !== undefined) patch.slug = parsed.data.slug;
-    if (parsed.data.senderDisplayName !== undefined)
-      patch.senderDisplayName = parsed.data.senderDisplayName;
-
+    if (parsed.data.name              !== undefined) patch.name              = parsed.data.name;
+    if (parsed.data.slug              !== undefined) patch.slug              = parsed.data.slug;
+    if (parsed.data.senderDisplayName !== undefined) patch.senderDisplayName = parsed.data.senderDisplayName;
     const result = await this.orgRepo.update(orgId, patch);
     if (!result.ok) throw mapDomainErrorToHttpException(result.error);
-    return result.value;
+    return result.value as unknown as OrganizationResponse;
   }
 
   @Get('me/members')
   @ApiOperation({ summary: 'List active members of the current organization' })
-  async listMembers(@Req() req: FastifyRequest & { user: Principal }): Promise<unknown> {
-    const principal = req.user;
-    const members = await this.membershipRepo.findActiveByOrgWithUser(this.requireOrgId(principal));
+  async listMembers(@Req() req: FastifyRequest & { user: Principal }): Promise<MemberResponse[]> {
+    const members = await this.membershipRepo.findActiveByOrgWithUser(this.requireOrgId(req.user));
     return members.map((m) => ({
-      id: m.id,
-      userId: m.userId,
-      role: m.role,
-      status: m.status,
+      id:           m.id,
+      userId:       m.userId,
+      role:         m.role,
+      status:       m.status,
       invitedEmail: m.status === 'ACTIVE' && m.userEmail ? m.userEmail : m.invitedEmail,
-      createdAt: m.createdAt,
+      createdAt:    m.createdAt as unknown as string,
     }));
   }
 
@@ -171,26 +127,19 @@ export class OrganizationController {
   async inviteMemberHandler(
     @Req() req: FastifyRequest & { user: Principal },
     @Body() body: unknown,
-  ): Promise<unknown> {
-    const parsed = InviteMemberSchema.safeParse(body);
+  ): Promise<MemberResponse> {
+    const parsed = InviteMemberRequestSchema.safeParse(body);
     if (!parsed.success) {
-      throw mapDomainErrorToHttpException({
-        code: 'VALIDATION_ERROR',
-        message: 'Invalid payload',
-        details: parsed.error.flatten(),
-      });
+      throw mapDomainErrorToHttpException({ code: 'VALIDATION_ERROR', message: 'Invalid payload', details: parsed.error.flatten() });
     }
-
-    const principal = req.user;
     const result = await this.inviteMember.execute({
-      organizationId: this.requireOrgId(principal),
-      invitedByUserId: principal.userId,
-      invitedEmail: parsed.data.email,
-      role: parsed.data.role,
+      organizationId:  this.requireOrgId(req.user),
+      invitedByUserId: req.user.userId,
+      invitedEmail:    parsed.data.email,
+      role:            parsed.data.role,
     });
-
     if (!result.ok) throw mapDomainErrorToHttpException(result.error);
-    return result.value;
+    return result.value as unknown as MemberResponse;
   }
 
   @Delete('me/members/:memberId')
@@ -201,13 +150,11 @@ export class OrganizationController {
     @Req() req: FastifyRequest & { user: Principal },
     @Param('memberId') memberId: string,
   ): Promise<void> {
-    const principal = req.user;
     const result = await this.removeMember.execute({
-      organizationId: this.requireOrgId(principal),
-      actorUserId: principal.userId,
+      organizationId: this.requireOrgId(req.user),
+      actorUserId:    req.user.userId,
       memberId,
     });
-
     if (!result.ok) throw mapDomainErrorToHttpException(result.error);
   }
 
@@ -218,21 +165,20 @@ export class OrganizationController {
     @Req() req: FastifyRequest & { user: Principal },
     @Param('memberId') memberId: string,
     @Body() body: unknown,
-  ): Promise<unknown> {
-    const parsed = ChangeMemberRoleSchema.safeParse(body);
+  ): Promise<MemberResponse> {
+    const parsed = ChangeMemberRoleRequestSchema.safeParse(body);
     if (!parsed.success) {
       throw mapDomainErrorToHttpException({ code: 'VALIDATION_ERROR', message: 'Invalid role', details: parsed.error.flatten() });
     }
-    const orgId = this.requireOrgId(req.user);
-    const result = await this.membershipRepo.updateRole(memberId, orgId, parsed.data.role);
+    const result = await this.membershipRepo.updateRole(memberId, this.requireOrgId(req.user), parsed.data.role);
     if (!result.ok) throw mapDomainErrorToHttpException(result.error);
-    return result.value;
+    return result.value as unknown as MemberResponse;
   }
 
   @Get('setup/status')
   @PublicEndpoint()
   @ApiOperation({ summary: 'Returns whether initial org setup is required' })
-  async setupStatus(): Promise<{ setupRequired: boolean }> {
+  async setupStatus(): Promise<SetupStatusResponse> {
     const { total } = await this.orgRepo.listAll(1, 1);
     return { setupRequired: total === 0 };
   }
@@ -240,12 +186,12 @@ export class OrganizationController {
   @Get('invites/:token')
   @PublicEndpoint()
   @ApiOperation({ summary: 'Preview invite details (public — shown before login)' })
-  async getInvite(@Param('token') token: string): Promise<unknown> {
+  async getInvite(@Param('token') token: string): Promise<InvitePreviewResponse> {
     const membership = await this.membershipRepo.findByInviteToken(token);
     if (!membership) throw mapDomainErrorToHttpException(new NotFoundError('Invite', token));
     return {
-      invitedEmail: membership.invitedEmail,
-      role: membership.role,
+      invitedEmail:   membership.invitedEmail,
+      role:           membership.role,
       organizationId: membership.organizationId,
     };
   }
@@ -257,25 +203,19 @@ export class OrganizationController {
   async acceptInviteHandler(
     @Param('token') token: string,
     @Body() body: unknown,
-  ): Promise<unknown> {
-    const parsed = AcceptInviteSchema.safeParse(body);
+  ): Promise<MemberResponse> {
+    const parsed = AcceptInviteRequestSchema.safeParse(body);
     if (!parsed.success) {
-      throw mapDomainErrorToHttpException({
-        code: 'VALIDATION_ERROR',
-        message: 'Invalid payload',
-        details: parsed.error.flatten(),
-      });
+      throw mapDomainErrorToHttpException({ code: 'VALIDATION_ERROR', message: 'Invalid payload', details: parsed.error.flatten() });
     }
-
     const result = await this.acceptInvite.execute({
-      inviteToken: token,
-      acceptingUserId: parsed.data.acceptingUserId,
-      acceptingEmail: parsed.data.acceptingEmail,
-      username: parsed.data.username,
-      timezone: parsed.data.timezone,
+      inviteToken:      token,
+      acceptingUserId:  parsed.data.acceptingUserId,
+      acceptingEmail:   parsed.data.acceptingEmail,
+      username:         parsed.data.username,
+      timezone:         parsed.data.timezone,
     });
-
     if (!result.ok) throw mapDomainErrorToHttpException(result.error);
-    return result.value;
+    return result.value as unknown as MemberResponse;
   }
 }

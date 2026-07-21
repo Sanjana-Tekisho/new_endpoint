@@ -6,13 +6,14 @@ import {
   ForbiddenException,
   Logger,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import { jwtVerify } from 'jose';
 import type { FastifyRequest } from 'fastify';
 import { JwksCache } from './jwks.cache.js';
-import { MembershipResolver } from '../application/membership-resolver.service.js';
 import { DrizzleService } from '../../shared-kernel/infrastructure/persistence/drizzle.service.js';
 import type { Principal } from '../domain/principal.js';
+import { ResolvePrincipalService } from '../application/resolve-principal.service.js';
 import { IS_PUBLIC_KEY } from './public-endpoint.decorator.js';
 
 /**
@@ -24,9 +25,8 @@ import { IS_PUBLIC_KEY } from './public-endpoint.decorator.js';
  *  3. iss matches OIDC_ISSUER
  *  4. aud matches OIDC_AUDIENCE
  *  5. exp, nbf checked by jose automatically
- *  6. sub resolved → active membership → {organization_id, user_id, role, subscriptionStatus}
- *  7. §7A.4a gate 0: subscription_status IN ('ACTIVE', 'TRIALING') → 402 if not
- *  8. organization_id set in DB session for RLS (§1A) — non-SUPER_ADMIN only
+ *  6. sub resolved → active membership → {organization_id, user_id, role}
+ *  7. organization_id set in DB session for RLS (§1A) — non-SUPER_ADMIN only
  *
  * Never trust sub without JWKS validation.
  * Never trust an org claim supplied by the client — always resolved server-side.
@@ -38,11 +38,12 @@ export class AuthplexJwtGuard implements CanActivate {
 
   constructor(
     private readonly jwksCache: JwksCache,
-    private readonly membershipResolver: MembershipResolver,
+    private readonly resolvePrincipal: ResolvePrincipalService,
     private readonly drizzle: DrizzleService,
     private readonly reflector: Reflector,
+    private readonly config: ConfigService,
   ) {
-    this.audience = process.env['OIDC_AUDIENCE'] ?? 'dhp-api';
+    this.audience = this.config.get<string>('OIDC_AUDIENCE') ?? 'dhp-api';
   }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -79,7 +80,7 @@ export class AuthplexJwtGuard implements CanActivate {
       });
     }
 
-    const principal = await this.membershipResolver.resolveFromSub(sub);
+    const principal = await this.resolvePrincipal.fromSub(sub);
     if (!principal) {
       throw new ForbiddenException({
         error: { code: 'FORBIDDEN', message: 'No active membership found for this token' },

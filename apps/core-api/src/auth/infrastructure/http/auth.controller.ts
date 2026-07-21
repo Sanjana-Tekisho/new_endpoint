@@ -7,6 +7,7 @@ import {
   BadRequestException,
   Logger,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { ApiOperation, ApiTags, ApiBearerAuth, ApiBody } from '@nestjs/swagger';
 import { jwtVerify, decodeJwt, type JWTPayload } from 'jose';
 import { randomBytes, createHash } from 'crypto';
@@ -47,12 +48,13 @@ export class AuthController {
   constructor(
     private readonly jwksCache: JwksCache,
     private readonly provisionUser: ProvisionUserUseCase,
+    private readonly config: ConfigService,
   ) {
-    this.audience = process.env['OIDC_AUDIENCE'] ?? '';
-    this.clientId = process.env['OIDC_CLIENT_ID'] ?? '';
-    this.clientSecret = process.env['OIDC_CLIENT_SECRET'] ?? '';
-    this.issuer = process.env['OIDC_ISSUER'] ?? '';
-    this.redirectUri = process.env['OIDC_REDIRECT_URI'] ?? 'http://localhost:5173/auth/callback';
+    this.audience     = this.config.get<string>('OIDC_AUDIENCE')     ?? '';
+    this.clientId     = this.config.get<string>('OIDC_CLIENT_ID')    ?? '';
+    this.clientSecret = this.config.get<string>('OIDC_CLIENT_SECRET') ?? '';
+    this.issuer       = this.config.get<string>('OIDC_ISSUER')       ?? '';
+    this.redirectUri  = this.config.get<string>('OIDC_REDIRECT_URI') ?? 'http://localhost:5173/auth/callback';
   }
 
   /**

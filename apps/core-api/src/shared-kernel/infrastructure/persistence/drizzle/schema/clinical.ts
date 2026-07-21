@@ -26,6 +26,7 @@ export const doctorDepartment = pgTable('doctor_department', {
   updatedBy:      uuid('updated_by'),
 });
 
+
 export const patient = pgTable('patient', {
   id:             uuid('id').primaryKey(),
   userId:         uuid('user_id').notNull(),

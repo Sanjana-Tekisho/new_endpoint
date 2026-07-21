@@ -1,4 +1,5 @@
 import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Pool } from 'pg';
 import { drizzle, NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { sql } from 'drizzle-orm';
@@ -12,16 +13,18 @@ export class DrizzleService implements OnModuleInit, OnModuleDestroy {
   private pool!: Pool;
   db!: DrizzleDb;
 
+  constructor(private readonly config: ConfigService) {}
+
   onModuleInit(): void {
     this.pool = new Pool({
-      connectionString: process.env['DATABASE_URL'],
+      connectionString: this.config.get<string>('DATABASE_URL'),
       max: 20,
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 5_000,
     });
     this.db = drizzle(this.pool, {
       schema,
-      logger: process.env['DRIZZLE_QUERY_LOG'] === 'true',
+      logger: this.config.get<string>('DRIZZLE_QUERY_LOG') === 'true',
     });
     this.logger.log('Database pool created');
   }

@@ -5,3 +5,7 @@ export * from './schema/clinical.js';
 export * from './schema/scheduling.js';
 export * from './schema/messaging.js';
 export * from './schema/audit.js';
+export * from './schema/patient-verification.js';
+export * from './schema/patient-consent.js';
+export * from './schema/queue.js';
+export * from './schema/notification.js';

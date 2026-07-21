@@ -1,11 +1,12 @@
 import IORedis from 'ioredis';
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type { Provider } from '@nestjs/common';
 
 @Injectable()
 export class RedisClient extends IORedis implements OnModuleDestroy {
-  constructor() {
-    super(process.env['REDIS_URL'] ?? 'redis://localhost:6379');
+  constructor(config: ConfigService) {
+    super(config.get<string>('REDIS_URL') ?? 'redis://localhost:6379');
   }
 
   async onModuleDestroy(): Promise<void> {

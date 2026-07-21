@@ -117,12 +117,6 @@ describe('DrizzlePrincipalRepository — unit', () => {
       expect(chain['where']).toHaveBeenCalled();
     });
 
-    it('sets subscriptionStatus to ACTIVE', async () => {
-      const drizzle = makeDrizzle([makeRow()]);
-      const repo = new DrizzlePrincipalRepository(drizzle);
-      const result = await repo.resolveFromSub('sub');
-      expect(result!.subscriptionStatus).toBe('ACTIVE');
-    });
 
     it('returns the userId from the row', async () => {
       const drizzle = makeDrizzle([makeRow({ userId: 'u-999' })]);

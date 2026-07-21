@@ -11,8 +11,9 @@ import type { Principal } from '../auth/domain/principal.js';
 import type { FeatureFlag } from './domain/model/feature-flag.js';
 import supertest from 'supertest';
 
-const ADMIN: Principal = { userId: 'u1', organizationId: 'org-1', role: 'ADMIN', subscriptionStatus: 'ACTIVE' };
-const MAINTAINER: Principal = { userId: 'u2', organizationId: 'org-1', role: 'MAINTAINER', subscriptionStatus: 'ACTIVE' };
+const ADMIN: Principal      = { userId: 'u1', organizationId: 'org-1', role: 'ADMIN',      username: null, email: null };
+const MAINTAINER: Principal = { userId: 'u2', organizationId: 'org-1', role: 'MAINTAINER', username: null, email: null };
+
 
 function makeFlag(key = 'dark_mode'): FeatureFlag {
   return { id: 'f1', organizationId: 'org-1', key, enabled: true, payload: {}, createdAt: new Date(), updatedAt: new Date() };
