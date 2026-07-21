@@ -11,6 +11,14 @@ export interface ListBookingsFilter {
   readonly to?: Date;
 }
 
+export interface BookWalkInInput {
+  readonly availabilityId: string;
+  readonly patientId:      string;
+  readonly organisationId: string;
+  readonly concern?:       string;
+  readonly requestedByUserId: string;
+}
+
 export interface BookingRepositoryPort {
   findById(id: string, organizationId: string): Promise<Booking | null>;
   findByIdempotencyKey(key: string, organizationId: string): Promise<Booking | null>;
@@ -21,6 +29,7 @@ export interface BookingRepositoryPort {
   markNoShow(id: string, organizationId: string, requestedByUserId: string): Promise<Result<Booking, DomainError>>;
   markAttended(id: string, organizationId: string, requestedByUserId: string): Promise<Result<Booking, DomainError>>;
   reschedule(id: string, organizationId: string, newRange: TimeRange): Promise<Result<Booking, DomainError>>;
+  bookWalkIn(input: BookWalkInInput): Promise<Result<Booking, DomainError>>;
 }
 
 export const BOOKING_REPOSITORY_PORT = Symbol('BookingRepositoryPort');

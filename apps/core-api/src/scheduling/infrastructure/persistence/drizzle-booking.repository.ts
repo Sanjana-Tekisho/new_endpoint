@@ -1,8 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { eq, and, asc } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
 import { ok, err, NotFoundError, ValidationError } from '../../../shared-kernel/domain/result.js';
 import type { Result, DomainError } from '../../../shared-kernel/domain/result.js';
-import type { BookingRepositoryPort, ListBookingsFilter } from '../../domain/ports/outbound/booking-repository.port.js';
+import type { BookingRepositoryPort, ListBookingsFilter, BookWalkInInput } from '../../domain/ports/outbound/booking-repository.port.js';
 import type { Booking, BookingStatus, BookingSource } from '../../domain/model/booking.js';
 import type { TimeRange } from '../../domain/model/time-range.js';
 import { TimeRange as TR } from '../../domain/model/time-range.js';
@@ -333,6 +334,41 @@ export class DrizzleBookingRepository implements BookingRepositoryPort {
     _newRange: TimeRange,
   ): Promise<Result<Booking, DomainError>> {
     return err(new ValidationError('Reschedule not supported in this schema'));
+  }
+
+  // ─── bookWalkIn ──────────────────────────────────────────────────────────────
+
+  async bookWalkIn(input: BookWalkInInput): Promise<Result<Booking, DomainError>> {
+    const id  = randomUUID();
+    const now = new Date();
+
+    try {
+      await this.drizzle.db
+        .insert(booking)
+        .values({
+          id,
+          patientId:      input.patientId,
+          availabilityId: input.availabilityId,
+          source:         'walk_in',
+          status:         'confirmed',
+          isVisited:      false,
+          concern:        input.concern ?? null,
+          createdAt:      now,
+          createdBy:      input.requestedByUserId,
+          updatedAt:      now,
+          updatedBy:      input.requestedByUserId,
+        });
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : String(e);
+      if (msg.includes('unique') || msg.includes('duplicate')) {
+        return err(new ValidationError('This slot is already booked'));
+      }
+      throw e;
+    }
+
+    const domain = await this.findById(id, input.organisationId);
+    if (!domain) return err(new NotFoundError('Booking', id));
+    return ok(domain);
   }
 
   // ─── toDomain ────────────────────────────────────────────────────────────────
