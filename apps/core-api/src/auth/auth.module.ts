@@ -3,8 +3,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { JwksCache } from './infrastructure/jwks.cache.js';
 import { AuthplexJwtGuard } from './infrastructure/authplex-jwt.guard.js';
 import { RbacGuard } from './infrastructure/rbac.guard.js';
-import { SubscriptionGuard } from './infrastructure/subscription.guard.js';
-import { MembershipResolver } from './application/membership-resolver.service.js';
+import { PermissionGuard } from './infrastructure/permission.guard.js';
 import { ProvisionUserUseCase } from './application/provision-user.use-case.js';
 import { AuthController } from './infrastructure/http/auth.controller.js';
 import { DrizzlePrincipalRepository } from './infrastructure/persistence/drizzle-principal.repository.js';
@@ -16,18 +15,17 @@ import { AUTH_PROVISION_PORT } from './domain/ports/outbound/auth-provision.port
   controllers: [AuthController],
   providers: [
     JwksCache,
-    MembershipResolver,
     ProvisionUserUseCase,
     { provide: PRINCIPAL_REPOSITORY_PORT, useClass: DrizzlePrincipalRepository },
     { provide: AUTH_PROVISION_PORT, useClass: DrizzleAuthProvisionRepository },
     // Register guards globally via APP_GUARD — order matters:
     // 1. JWT guard runs first (sets req.user)
     // 2. RBAC guard runs second (checks req.user.role)
-    // 3. Subscription guard runs third (checks subscription status)
+    // 3. Permission guard — checks DB-stored role→permission mappings for @RequirePermission routes
     { provide: APP_GUARD, useClass: AuthplexJwtGuard },
     { provide: APP_GUARD, useClass: RbacGuard },
-    { provide: APP_GUARD, useClass: SubscriptionGuard },
+    { provide: APP_GUARD, useClass: PermissionGuard },
   ],
-  exports: [JwksCache, MembershipResolver],
+  exports: [JwksCache],
 })
 export class AuthModule {}

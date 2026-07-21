@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { Test } from '@nestjs/testing';
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Reflector } from '@nestjs/core';
+import { ConfigService } from '@nestjs/config';
 import { RbacGuard } from '../auth/infrastructure/rbac.guard.js';
 import { BookingController } from './infrastructure/http/booking.controller.js';
 import { BOOK_SLOT_USE_CASE } from './domain/ports/inbound/book-slot.use-case.js';
@@ -42,6 +43,8 @@ const mockBookingRepo = {
   reschedule: async () => ok(mockBooking),
 };
 
+const mockConfig = { get: () => undefined } as unknown as ConfigService;
+
 @Module({
   controllers: [BookingController],
   providers: [
@@ -49,6 +52,7 @@ const mockBookingRepo = {
     { provide: CANCEL_BOOKING_USE_CASE, useValue: mockCancelBooking },
     { provide: RESCHEDULE_BOOKING_USE_CASE, useValue: mockRescheduleBooking },
     { provide: BOOKING_REPOSITORY_PORT, useValue: mockBookingRepo },
+    { provide: ConfigService, useValue: mockConfig },
   ],
 })
 class BookingTestModule {}
@@ -71,6 +75,7 @@ const VALID_BOOKING = {
   guestEmail: 'guest@example.com',
   guestName: 'Guest User',
   startsAt: '2026-07-15T09:00:00.000Z',
+  endsAt: '2026-07-15T09:30:00.000Z',
   appointmentType: 'online',
   idempotencyKey: 'idem-key-1',
 };

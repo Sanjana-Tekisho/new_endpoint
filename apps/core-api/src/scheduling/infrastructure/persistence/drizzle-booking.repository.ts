@@ -3,7 +3,7 @@ import { eq, and, asc } from 'drizzle-orm';
 import { ok, err, NotFoundError, ValidationError } from '../../../shared-kernel/domain/result.js';
 import type { Result, DomainError } from '../../../shared-kernel/domain/result.js';
 import type { BookingRepositoryPort, ListBookingsFilter } from '../../domain/ports/outbound/booking-repository.port.js';
-import type { Booking, BookingStatus } from '../../domain/model/booking.js';
+import type { Booking, BookingStatus, BookingSource } from '../../domain/model/booking.js';
 import type { TimeRange } from '../../domain/model/time-range.js';
 import { TimeRange as TR } from '../../domain/model/time-range.js';
 import { DrizzleService } from '../../../shared-kernel/infrastructure/persistence/drizzle.service.js';
@@ -23,6 +23,7 @@ interface BookingJoinRow {
   patientId:      string;
   availabilityId: string;
   bookingStatus:  boolean;
+  bookingSource:  string;
   createdAt:      Date;
   updatedAt:      Date | null;
   createdBy:      string;
@@ -70,6 +71,7 @@ export class DrizzleBookingRepository implements BookingRepositoryPort {
         patientId:      booking.patientId,
         availabilityId: booking.availabilityId,
         bookingStatus:  booking.status,
+        bookingSource:  booking.source,
         createdAt:      booking.createdAt,
         updatedAt:      booking.updatedAt,
         createdBy:      booking.createdBy,
@@ -115,6 +117,7 @@ export class DrizzleBookingRepository implements BookingRepositoryPort {
         patientId:      booking.patientId,
         availabilityId: booking.availabilityId,
         bookingStatus:  booking.status,
+        bookingSource:  booking.source,
         createdAt:      booking.createdAt,
         updatedAt:      booking.updatedAt,
         createdBy:      booking.createdBy,
@@ -157,6 +160,7 @@ export class DrizzleBookingRepository implements BookingRepositoryPort {
         patientId:      booking.patientId,
         availabilityId: booking.availabilityId,
         bookingStatus:  booking.status,
+        bookingSource:  booking.source,
         createdAt:      booking.createdAt,
         updatedAt:      booking.updatedAt,
         createdBy:      booking.createdBy,
@@ -294,9 +298,10 @@ export class DrizzleBookingRepository implements BookingRepositoryPort {
       guestName:      row.guestName,
       timeRange:      TR.create(startsAt, endsAt),
       status:         dbStatusToDomain(row.bookingStatus),
+      source:         (row.bookingSource as BookingSource) ?? 'web',
       joinUrl:        null,
       answersJson:    {},
-      idempotencyKey: row.bookingId,   // no separate column — use booking.id
+      idempotencyKey: row.bookingId,
       createdAt:      row.createdAt,
       updatedAt:      row.updatedAt ?? row.createdAt,
     };

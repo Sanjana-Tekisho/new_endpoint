@@ -18,6 +18,7 @@ const schedule = { id: 's1', organizationId: 'org-1', ownerUserId: 'u1', name: '
 const override = { id: 'ov1', organizationId: 'org-1', ownerUserId: 'u1', date: new Date('2026-07-20'), available: false, startTime: null, endTime: null, reason: null, createdAt: new Date() };
 
 const mockRepo = {
+  findOpenSlots: async () => [],
   listSchedules: async () => [schedule],
   findSchedule: async (id: string) => id === 's1' ? schedule : null,
   createSchedule: async () => ok(schedule),

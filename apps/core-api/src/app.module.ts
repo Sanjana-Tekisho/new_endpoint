@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
 
@@ -8,6 +8,7 @@ import { SharedKernelModule } from './shared-kernel/shared-kernel.module.js';
 import { SchedulingModule } from './scheduling/scheduling.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { OrganizationModule } from './organization/organization.module.js';
+import { ClinicalModule } from './clinical/clinical.module.js';
 
 // ── Shared infrastructure ─────────────────────────────────────────────────────
 import { DrizzleModule } from './shared-kernel/infrastructure/persistence/drizzle.module.js';
@@ -18,23 +19,26 @@ import { HealthController } from './health/health.controller.js';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, envFilePath: ['.env', '../../.env'] }),
-    LoggerModule.forRoot({
-      pinoHttp: {
-        level: process.env['LOG_LEVEL'] ?? 'info',
-        ...(process.env['NODE_ENV'] !== 'production' && {
-          transport: { target: 'pino-pretty', options: { colorize: true, singleLine: true } },
-        }),
-        customProps: () => ({ service: 'core-api' }),
-        redact: ['req.headers.authorization', 'req.headers.cookie'],
-        serializers: {
-          req: (req: { method: string; url: string; id: string }) => ({
-            method: req.method,
-            url: req.url,
-            id: req.id,
+    LoggerModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        pinoHttp: {
+          level: config.get<string>('LOG_LEVEL') ?? 'info',
+          ...(config.get<string>('NODE_ENV') !== 'production' && {
+            transport: { target: 'pino-pretty', options: { colorize: true, singleLine: true } },
           }),
-          res: (res: { statusCode: number }) => ({ statusCode: res.statusCode }),
+          customProps: () => ({ service: 'core-api' }),
+          redact: ['req.headers.authorization', 'req.headers.cookie'],
+          serializers: {
+            req: (req: { method: string; url: string; id: string }) => ({
+              method: req.method,
+              url: req.url,
+              id: req.id,
+            }),
+            res: (res: { statusCode: number }) => ({ statusCode: res.statusCode }),
+          },
         },
-      },
+      }),
     }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 60 }]),
     DrizzleModule,
@@ -42,6 +46,7 @@ import { HealthController } from './health/health.controller.js';
     AuthModule,
     SchedulingModule,
     OrganizationModule,
+    ClinicalModule,
   ],
   controllers: [HealthController],
 })

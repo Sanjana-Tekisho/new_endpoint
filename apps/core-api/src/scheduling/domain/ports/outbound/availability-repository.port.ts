@@ -43,7 +43,23 @@ export interface CreateOverrideInput {
   reason?: string | null;
 }
 
+export interface OpenSlot {
+  readonly id: string;
+  readonly date: Date;
+  readonly startTime: string;
+  readonly endTime: string;
+  readonly doctorDepartmentId: string;
+}
+
+export interface FindOpenSlotsParams {
+  readonly doctorUserId: string;
+  readonly organizationId: string;
+  readonly dateFrom: Date;
+  readonly dateTo: Date;
+}
+
 export interface AvailabilityRepositoryPort {
+  findOpenSlots(params: FindOpenSlotsParams): Promise<OpenSlot[]>;
   listSchedules(organizationId: string, ownerUserId: string): Promise<AvailabilityScheduleDto[]>;
   findSchedule(id: string, organizationId: string): Promise<AvailabilityScheduleDto | null>;
   createSchedule(input: CreateScheduleInput): Promise<Result<AvailabilityScheduleDto, DomainError>>;

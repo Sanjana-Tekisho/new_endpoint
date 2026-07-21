@@ -2,8 +2,8 @@ import {
   Controller, Post, Get, Patch, Delete, Body, Param, Req, Query,
   HttpCode, HttpStatus, Inject,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
-import { z } from 'zod';
 import type { FastifyRequest } from 'fastify';
 import type { BookSlotUseCasePort } from '../../domain/ports/inbound/book-slot.use-case.js';
 import { BOOK_SLOT_USE_CASE } from '../../domain/ports/inbound/book-slot.use-case.js';
@@ -15,27 +15,13 @@ import type { BookingRepositoryPort } from '../../domain/ports/outbound/booking-
 import { BOOKING_REPOSITORY_PORT } from '../../domain/ports/outbound/booking-repository.port.js';
 import { RequireRoles } from '../../../auth/infrastructure/rbac.guard.js';
 import { mapDomainErrorToHttpException } from '../../../shared-kernel/infrastructure/http/error-mapper.js';
+import { NotFoundError } from '../../../shared-kernel/domain/result.js';
 import type { Principal } from '../../../auth/domain/principal.js';
-
-const CreateBookingSchema = z.object({
-  hostId: z.string().uuid(),
-  meetingTypeId: z.string().uuid(),
-  guestEmail: z.string().email(),
-  guestName: z.string().min(1).max(200),
-  startsAt: z.string().datetime(),
-  appointmentType: z.enum(['online', 'in_person']).default('online'),
-  answersJson: z.record(z.unknown()).optional().default({}),
-  idempotencyKey: z.string().min(1).max(255),
-});
-
-const RescheduleSchema = z.object({ newStartsAt: z.string().datetime() });
-
-const ListBookingsSchema = z.object({
-  hostId: z.string().uuid().optional(),
-  status: z.enum(['CONFIRMED', 'CANCELLED', 'RESCHEDULED', 'PENDING']).optional(),
-  from: z.string().datetime().optional(),
-  to: z.string().datetime().optional(),
-});
+import type { Channel } from '../../../shared-kernel/infrastructure/http/dto/channel.types.js';
+import { CreateBookingRequestSchema } from './dto/create-booking.request.js';
+import { RescheduleBookingRequestSchema } from './dto/reschedule-booking.request.js';
+import { ListBookingsRequestSchema } from './dto/list-bookings.request.js';
+import type { BookingResponse, BookingSourceResponse, BookingHandoverStatusResponse } from './dto/booking.response.js';
 
 @ApiTags('Bookings')
 @ApiBearerAuth()
@@ -51,6 +37,8 @@ export class BookingController {
     private readonly rescheduleBooking: RescheduleBookingUseCasePort,
     @Inject(BOOKING_REPOSITORY_PORT)
     private readonly bookingRepo: BookingRepositoryPort,
+    @Inject(ConfigService)
+    private readonly config: ConfigService,
   ) {}
 
   @Post()
@@ -58,39 +46,72 @@ export class BookingController {
   @ApiOperation({ summary: 'Create a booking (Org Admin + Maintainer)' })
   @ApiResponse({ status: 201, description: 'Booking confirmed' })
   @ApiResponse({ status: 409, description: 'SLOT_CONFLICT_DETECTED' })
-  async create(@Req() req: FastifyRequest & { user: Principal }, @Body() body: unknown): Promise<unknown> {
-    const parsed = CreateBookingSchema.safeParse(body);
+  async create(@Req() req: FastifyRequest & { user: Principal }, @Body() body: unknown): Promise<BookingResponse> {
+    const parsed = CreateBookingRequestSchema.safeParse(body);
     if (!parsed.success) {
       throw mapDomainErrorToHttpException({ code: 'VALIDATION_ERROR', message: 'Invalid payload', details: parsed.error.flatten() });
     }
     const principal = req.user;
     const result = await this.bookSlot.execute({
-      organizationId: principal.organizationId!,
-      hostId: parsed.data.hostId,
-      meetingTypeId: parsed.data.meetingTypeId,
-      guestEmail: parsed.data.guestEmail,
-      guestName: parsed.data.guestName,
-      startsAt: new Date(parsed.data.startsAt),
-      answersJson: parsed.data.answersJson,
-      idempotencyKey: parsed.data.idempotencyKey,
+      organizationId:    principal.organizationId!,
+      hostId:            parsed.data.hostId,
+      meetingTypeId:     parsed.data.meetingTypeId,
+      guestEmail:        parsed.data.guestEmail,
+      guestName:         parsed.data.guestName,
+      startsAt:          new Date(parsed.data.startsAt),
+      endsAt:            new Date(parsed.data.endsAt),
+      source:            parsed.data.source ?? (this.config.get<Channel>('DEFAULT_BOOKING_SOURCE') ?? 'web'),
+      answersJson:       parsed.data.answersJson,
+      idempotencyKey:    parsed.data.idempotencyKey,
       requestedByUserId: principal.userId,
     });
     if (!result.ok) throw mapDomainErrorToHttpException(result.error);
-    return result.value;
+    return result.value as unknown as BookingResponse;
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Get a single booking by ID (Org Admin + Maintainer)' })
+  @ApiResponse({ status: 200, description: 'Booking detail' })
+  @ApiResponse({ status: 404, description: 'Booking not found' })
+  async getById(@Req() req: FastifyRequest & { user: Principal }, @Param('id') id: string): Promise<BookingResponse> {
+    const found = await this.bookingRepo.findById(id, req.user.organizationId!);
+    if (!found) throw mapDomainErrorToHttpException(new NotFoundError('Booking', id));
+    return found as unknown as BookingResponse;
+  }
+
+  @Get(':id/source')
+  @ApiOperation({ summary: 'Get booking source channel (Org Admin + Maintainer)' })
+  @ApiResponse({ status: 200, description: 'Booking source' })
+  @ApiResponse({ status: 404, description: 'Booking not found' })
+  async getSource(@Req() req: FastifyRequest & { user: Principal }, @Param('id') id: string): Promise<BookingSourceResponse> {
+    const found = await this.bookingRepo.findById(id, req.user.organizationId!);
+    if (!found) throw mapDomainErrorToHttpException(new NotFoundError('Booking', id));
+    return { bookingId: id, source: found.source };
+  }
+
+  @Get(':id/handover-status')
+  @ApiOperation({ summary: 'Get booking handover/escalation status (Org Admin + Maintainer)' })
+  @ApiResponse({ status: 200, description: 'Handover status' })
+  @ApiResponse({ status: 404, description: 'Booking not found' })
+  async getHandoverStatus(@Req() req: FastifyRequest & { user: Principal }, @Param('id') id: string): Promise<BookingHandoverStatusResponse> {
+    const found = await this.bookingRepo.findById(id, req.user.organizationId!);
+    if (!found) throw mapDomainErrorToHttpException(new NotFoundError('Booking', id));
+    return { bookingId: id, status: 'none', handedOverAt: null, agentId: null };
   }
 
   @Get()
   @ApiOperation({ summary: 'List bookings for org (Org Admin + Maintainer)' })
-  async list(@Req() req: FastifyRequest & { user: Principal }, @Query() rawQuery: unknown): Promise<unknown> {
-    const parsed = ListBookingsSchema.safeParse(rawQuery);
+  async list(@Req() req: FastifyRequest & { user: Principal }, @Query() rawQuery: unknown): Promise<BookingResponse[]> {
+    const parsed = ListBookingsRequestSchema.safeParse(rawQuery);
     if (!parsed.success) throw mapDomainErrorToHttpException({ code: 'VALIDATION_ERROR', message: 'Invalid query' });
-    return this.bookingRepo.listByOrg({
+    const bookings = await this.bookingRepo.listByOrg({
       organizationId: req.user.organizationId!,
-      hostId: parsed.data.hostId,
-      status: parsed.data.status,
-      from: parsed.data.from ? new Date(parsed.data.from) : undefined,
-      to: parsed.data.to ? new Date(parsed.data.to) : undefined,
+      hostId:         parsed.data.hostId,
+      status:         parsed.data.status,
+      from:           parsed.data.from ? new Date(parsed.data.from) : undefined,
+      to:             parsed.data.to   ? new Date(parsed.data.to)   : undefined,
     });
+    return bookings as unknown as BookingResponse[];
   }
 
   @Patch(':id/reschedule')
@@ -100,17 +121,17 @@ export class BookingController {
     @Req() req: FastifyRequest & { user: Principal },
     @Param('id') id: string,
     @Body() body: unknown,
-  ): Promise<unknown> {
-    const parsed = RescheduleSchema.safeParse(body);
+  ): Promise<BookingResponse> {
+    const parsed = RescheduleBookingRequestSchema.safeParse(body);
     if (!parsed.success) throw mapDomainErrorToHttpException({ code: 'VALIDATION_ERROR', message: 'Invalid payload' });
     const result = await this.rescheduleBooking.execute({
-      bookingId: id,
-      organizationId: req.user.organizationId!,
-      newStartsAt: new Date(parsed.data.newStartsAt),
+      bookingId:         id,
+      organizationId:    req.user.organizationId!,
+      newStartsAt:       new Date(parsed.data.newStartsAt),
       requestedByUserId: req.user.userId,
     });
     if (!result.ok) throw mapDomainErrorToHttpException(result.error);
-    return result.value;
+    return result.value as unknown as BookingResponse;
   }
 
   @Delete(':id')
@@ -118,8 +139,8 @@ export class BookingController {
   @ApiOperation({ summary: 'Cancel a booking (Org Admin + Maintainer)' })
   async cancel(@Req() req: FastifyRequest & { user: Principal }, @Param('id') id: string): Promise<void> {
     const result = await this.cancelBooking.execute({
-      bookingId: id,
-      organizationId: req.user.organizationId!,
+      bookingId:         id,
+      organizationId:    req.user.organizationId!,
       requestedByUserId: req.user.userId,
     });
     if (!result.ok) throw mapDomainErrorToHttpException(result.error);

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { eq, and, asc, desc } from 'drizzle-orm';
+import { eq, and, asc, desc, gte, lte, inArray } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { ok, err, NotFoundError, ValidationError } from '../../../shared-kernel/domain/result.js';
 import type { Result, DomainError } from '../../../shared-kernel/domain/result.js';
@@ -9,11 +9,14 @@ import type {
   AvailabilityOverrideDto,
   CreateScheduleInput,
   CreateOverrideInput,
+  FindOpenSlotsParams,
+  OpenSlot,
 } from '../../domain/ports/outbound/availability-repository.port.js';
 import { DrizzleService } from '../../../shared-kernel/infrastructure/persistence/drizzle.service.js';
 import {
   availability,
   doctorDepartment,
+  booking,
 } from '../../../shared-kernel/infrastructure/persistence/drizzle/schema.js';
 
 // ─── Row types ────────────────────────────────────────────────────────────────
@@ -91,6 +94,58 @@ function nextOccurrence(dayOfWeek: number): Date {
 @Injectable()
 export class DrizzleAvailabilityRepository implements AvailabilityRepositoryPort {
   constructor(private readonly drizzle: DrizzleService) {}
+
+  // ─── Open slots ────────────────────────────────────────────────────────────
+
+  async findOpenSlots(params: FindOpenSlotsParams): Promise<OpenSlot[]> {
+    // Step 1: All availability slots for this doctor in the date range.
+    // doctorDepartment.doctorId = doctor.id (the doctor table PK), and
+    // the availability.repository uses doctorId = ownerUserId (a pre-existing
+    // inconsistency). For this query we follow the booking repo's join pattern:
+    // doctorDepartment.doctorId references doctor.id, doctor.userId = user UUID.
+    // Here params.doctorUserId IS the user UUID (hostId from the controller),
+    // so we must join through the doctor table.
+    const slots = await this.drizzle.db
+      .select({
+        id:                 availability.id,
+        date:               availability.date,
+        startTime:          availability.startTime,
+        endTime:            availability.endTime,
+        doctorDepartmentId: availability.doctorDepartmentId,
+      })
+      .from(availability)
+      .innerJoin(
+        doctorDepartment,
+        eq(availability.doctorDepartmentId, doctorDepartment.id),
+      )
+      .where(
+        and(
+          eq(doctorDepartment.organisationId, params.organizationId),
+          eq(availability.isAvailable, true),
+          gte(availability.date, params.dateFrom),
+          lte(availability.date, params.dateTo),
+        ),
+      )
+      .orderBy(asc(availability.date));
+
+    if (slots.length === 0) return [];
+
+    // Step 2: Find confirmed bookings that have consumed any of these slots.
+    const slotIds = slots.map((s) => s.id);
+    const confirmedBookings = await this.drizzle.db
+      .select({ availabilityId: booking.availabilityId })
+      .from(booking)
+      .where(
+        and(
+          eq(booking.status, true),
+          inArray(booking.availabilityId, slotIds),
+        ),
+      );
+
+    const bookedIds = new Set(confirmedBookings.map((b) => b.availabilityId));
+
+    return slots.filter((s) => !bookedIds.has(s.id));
+  }
 
   // ─── Schedules ─────────────────────────────────────────────────────────────
 

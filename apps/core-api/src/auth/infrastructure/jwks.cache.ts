@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { createRemoteJWKSet } from 'jose';
 
 /**
@@ -15,12 +16,10 @@ export class JwksCache implements OnModuleInit {
 
   private readonly tenantId: string;
 
-  constructor() {
-    this.issuer = process.env['OIDC_ISSUER'] ?? '';
-    this.jwksUri =
-      process.env['OIDC_JWKS_URI'] ??
-      `${this.issuer}/.well-known/jwks.json`;
-    this.tenantId = process.env['OIDC_TENANT_ID'] ?? '';
+  constructor(private readonly config: ConfigService) {
+    this.issuer   = this.config.get<string>('OIDC_ISSUER')    ?? '';
+    this.jwksUri  = this.config.get<string>('OIDC_JWKS_URI')  ?? `${this.issuer}/.well-known/jwks.json`;
+    this.tenantId = this.config.get<string>('OIDC_TENANT_ID') ?? '';
   }
 
   onModuleInit(): void {

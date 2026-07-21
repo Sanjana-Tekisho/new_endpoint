@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import type { TokenVaultPort } from '../../domain/ports/outbound/token-vault.port.js';
 import { TOKEN_VAULT_PORT } from '../../domain/ports/outbound/token-vault.port.js';
@@ -7,24 +8,22 @@ const ALGORITHM = 'aes-256-gcm';
 const IV_BYTES = 12;
 const KEY_BYTES = 32;
 
-function getKey(): Buffer {
-  const raw = process.env['TOKEN_VAULT_KEY'];
-  if (!raw) {
-    throw new Error('TOKEN_VAULT_KEY environment variable is not set. Provide a hex-encoded 32-byte key.');
-  }
-  const key = Buffer.from(raw, 'hex');
-  if (key.length !== KEY_BYTES) {
-    throw new Error(
-      `TOKEN_VAULT_KEY must decode to exactly ${KEY_BYTES} bytes (got ${key.length}). Provide a valid hex-encoded 32-byte key.`,
-    );
-  }
-  return key;
-}
-
 @Injectable()
 export class AesTokenVault implements TokenVaultPort {
+  private readonly key: Buffer;
+
+  constructor(config: ConfigService) {
+    const raw = config.get<string>('TOKEN_VAULT_KEY');
+    if (!raw) throw new Error('TOKEN_VAULT_KEY is not set. Provide a hex-encoded 32-byte key.');
+    const key = Buffer.from(raw, 'hex');
+    if (key.length !== KEY_BYTES) {
+      throw new Error(`TOKEN_VAULT_KEY must decode to exactly ${KEY_BYTES} bytes (got ${key.length}).`);
+    }
+    this.key = key;
+  }
+
   async encrypt(plaintext: string): Promise<string> {
-    const key = getKey();
+    const key = this.key;
     const iv = randomBytes(IV_BYTES);
     const cipher = createCipheriv(ALGORITHM, key, iv);
     const encrypted = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
@@ -33,7 +32,7 @@ export class AesTokenVault implements TokenVaultPort {
   }
 
   async decrypt(ciphertext: string): Promise<string> {
-    const key = getKey();
+    const key = this.key;
     const parts = ciphertext.split(':');
     if (parts.length !== 3) {
       throw new Error('Invalid ciphertext format. Expected iv_hex:authTag_hex:ciphertext_hex.');
