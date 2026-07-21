@@ -36,6 +36,7 @@ import { BookingController } from './infrastructure/http/booking.controller.js';
 import { AvailabilityController } from './infrastructure/http/availability.controller.js';
 import { AvailabilityScheduleController } from './infrastructure/http/availability-schedule.controller.js';
 import { PublishedAvailabilityController } from './infrastructure/http/published-availability.controller.js';
+import { CalendarController } from './infrastructure/http/calendar.controller.js';
 
 @Module({
   providers: [
@@ -62,6 +63,6 @@ import { PublishedAvailabilityController } from './infrastructure/http/published
     { provide: CANCEL_BOOKING_USE_CASE,    useClass: CancelBookingUseCase },
     { provide: RESCHEDULE_BOOKING_USE_CASE, useClass: RescheduleBookingUseCase },
   ],
-  controllers: [BookingController, AvailabilityController, AvailabilityScheduleController, PublishedAvailabilityController],
+  controllers: [BookingController, AvailabilityController, AvailabilityScheduleController, PublishedAvailabilityController, CalendarController],
 })
 export class SchedulingModule {}

@@ -11,6 +11,8 @@ import type {
   CreateOverrideInput,
   FindOpenSlotsParams,
   FindPublishedSlotsParams,
+  GetCalendarParams,
+  CalendarSlotEntry,
   OpenSlot,
   PublishedSlot,
 } from '../../domain/ports/outbound/availability-repository.port.js';
@@ -22,6 +24,7 @@ import {
   doctor,
   department,
   user,
+  patient,
 } from '../../../shared-kernel/infrastructure/persistence/drizzle/schema.js';
 
 // ─── Row types ────────────────────────────────────────────────────────────────
@@ -592,6 +595,62 @@ export class DrizzleAvailabilityRepository implements AvailabilityRepositoryPort
       .where(eq(availability.id, id));
 
     return ok(undefined);
+  }
+
+  // ─── Unified calendar view ─────────────────────────────────────────────────
+
+  async getCalendarView(params: GetCalendarParams): Promise<CalendarSlotEntry[]> {
+    const conditions = [
+      eq(doctorDepartment.organisationId, params.organisationId),
+      gte(availability.date, params.from),
+      lte(availability.date, params.to),
+    ];
+    if (params.doctorId)     conditions.push(eq(doctor.id,     params.doctorId));
+    if (params.departmentId) conditions.push(eq(department.id, params.departmentId));
+
+    const rows = await this.drizzle.db
+      .select({
+        slotId:         availability.id,
+        date:           availability.date,
+        startTime:      availability.startTime,
+        endTime:        availability.endTime,
+        isAvailable:    availability.isAvailable,
+        doctorId:       doctor.id,
+        firstName:      user.firstName,
+        lastName:       user.lastName,
+        departmentId:   department.id,
+        departmentName: department.name,
+        bookingId:      booking.id,
+        patientName:    patient.name,
+        bookingStatus:  booking.status,
+      })
+      .from(availability)
+      .innerJoin(doctorDepartment, eq(availability.doctorDepartmentId, doctorDepartment.id))
+      .innerJoin(doctor,           eq(doctorDepartment.doctorId,       doctor.id))
+      .innerJoin(user,             eq(doctor.userId,                   user.id))
+      .leftJoin(department,        eq(doctorDepartment.departmentId,   department.id))
+      .leftJoin(booking,           and(
+        eq(booking.availabilityId, availability.id),
+        inArray(booking.status, ['pending', 'confirmed', 'no_show']),
+      ))
+      .leftJoin(patient,           eq(booking.patientId, patient.id))
+      .where(and(...conditions))
+      .orderBy(asc(availability.date), asc(availability.startTime), asc(doctor.id));
+
+    return rows.map((r) => ({
+      slotId:         r.slotId,
+      date:           r.date,
+      startTime:      r.startTime,
+      endTime:        r.endTime,
+      isAvailable:    r.isAvailable,
+      doctorId:       r.doctorId,
+      doctorName:     [r.firstName, r.lastName].filter(Boolean).join(' '),
+      departmentId:   r.departmentId ?? null,
+      departmentName: r.departmentName ?? null,
+      bookingId:      r.bookingId ?? null,
+      patientName:    r.patientName ?? null,
+      bookingStatus:  r.bookingStatus ?? null,
+    }));
   }
 
 }
