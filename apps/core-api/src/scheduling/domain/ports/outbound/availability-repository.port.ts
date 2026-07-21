@@ -62,8 +62,26 @@ export interface FindOpenSlotsParams {
   readonly dateTo: Date;
 }
 
+export interface PublishedSlot {
+  readonly slotId: string;
+  readonly date: Date;
+  readonly startTime: string;
+  readonly endTime: string;
+  readonly doctor: { id: string; name: string };
+  readonly department: { id: string; name: string } | null;
+}
+
+export interface FindPublishedSlotsParams {
+  readonly organisationId: string;
+  readonly from: Date;
+  readonly to: Date;
+  readonly doctorId?: string;
+  readonly departmentId?: string;
+}
+
 export interface AvailabilityRepositoryPort {
   findOpenSlots(params: FindOpenSlotsParams): Promise<OpenSlot[]>;
+  findPublishedSlots(params: FindPublishedSlotsParams): Promise<PublishedSlot[]>;
   listSchedules(organizationId: string, ownerUserId: string): Promise<AvailabilityScheduleDto[]>;
   findSchedule(id: string, organizationId: string): Promise<AvailabilityScheduleDto | null>;
   createSchedule(input: CreateScheduleInput): Promise<Result<AvailabilityScheduleDto, DomainError>>;

@@ -10,13 +10,18 @@ import type {
   CreateScheduleInput,
   CreateOverrideInput,
   FindOpenSlotsParams,
+  FindPublishedSlotsParams,
   OpenSlot,
+  PublishedSlot,
 } from '../../domain/ports/outbound/availability-repository.port.js';
 import { DrizzleService } from '../../../shared-kernel/infrastructure/persistence/drizzle.service.js';
 import {
   availability,
   doctorDepartment,
   booking,
+  doctor,
+  department,
+  user,
 } from '../../../shared-kernel/infrastructure/persistence/drizzle/schema.js';
 
 // ─── Row types ────────────────────────────────────────────────────────────────
@@ -146,6 +151,65 @@ export class DrizzleAvailabilityRepository implements AvailabilityRepositoryPort
     const bookedIds = new Set(confirmedBookings.map((b) => b.availabilityId));
 
     return slots.filter((s) => !bookedIds.has(s.id));
+  }
+
+  // ─── Patient-facing published slots ────────────────────────────────────────
+
+  async findPublishedSlots(params: FindPublishedSlotsParams): Promise<PublishedSlot[]> {
+    const conditions = [
+      eq(doctorDepartment.organisationId, params.organisationId),
+      eq(availability.isAvailable, true),
+      gte(availability.date, params.from),
+      lte(availability.date, params.to),
+    ];
+    if (params.doctorId)     conditions.push(eq(doctor.id,     params.doctorId));
+    if (params.departmentId) conditions.push(eq(department.id, params.departmentId));
+
+    const rows = await this.drizzle.db
+      .select({
+        slotId:         availability.id,
+        date:           availability.date,
+        startTime:      availability.startTime,
+        endTime:        availability.endTime,
+        doctorId:       doctor.id,
+        firstName:      user.firstName,
+        lastName:       user.lastName,
+        departmentId:   department.id,
+        departmentName: department.name,
+      })
+      .from(availability)
+      .innerJoin(doctorDepartment, eq(availability.doctorDepartmentId, doctorDepartment.id))
+      .innerJoin(doctor,           eq(doctorDepartment.doctorId,       doctor.id))
+      .innerJoin(user,             eq(doctor.userId,                   user.id))
+      .leftJoin(department,        eq(doctorDepartment.departmentId,   department.id))
+      .where(and(...conditions))
+      .orderBy(asc(availability.date), asc(availability.startTime));
+
+    if (rows.length === 0) return [];
+
+    // Exclude slots already booked (confirmed)
+    const slotIds = rows.map((r) => r.slotId);
+    const booked = await this.drizzle.db
+      .select({ availabilityId: booking.availabilityId })
+      .from(booking)
+      .where(and(eq(booking.status, 'confirmed'), inArray(booking.availabilityId, slotIds)));
+    const bookedIds = new Set(booked.map((b) => b.availabilityId));
+
+    return rows
+      .filter((r) => !bookedIds.has(r.slotId))
+      .map((r) => ({
+        slotId:     r.slotId,
+        date:       r.date,
+        startTime:  r.startTime,
+        endTime:    r.endTime,
+        doctor: {
+          id:   r.doctorId,
+          name: [r.firstName, r.lastName].filter(Boolean).join(' '),
+        },
+        department: r.departmentId
+          ? { id: r.departmentId, name: r.departmentName! }
+          : null,
+      }));
   }
 
   // ─── Schedules ─────────────────────────────────────────────────────────────

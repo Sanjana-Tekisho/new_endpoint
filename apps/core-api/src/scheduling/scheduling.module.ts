@@ -35,6 +35,7 @@ import { AesTokenVault } from './infrastructure/vault/aes-token-vault.js';
 import { BookingController } from './infrastructure/http/booking.controller.js';
 import { AvailabilityController } from './infrastructure/http/availability.controller.js';
 import { AvailabilityScheduleController } from './infrastructure/http/availability-schedule.controller.js';
+import { PublishedAvailabilityController } from './infrastructure/http/published-availability.controller.js';
 
 @Module({
   providers: [
@@ -61,6 +62,6 @@ import { AvailabilityScheduleController } from './infrastructure/http/availabili
     { provide: CANCEL_BOOKING_USE_CASE,    useClass: CancelBookingUseCase },
     { provide: RESCHEDULE_BOOKING_USE_CASE, useClass: RescheduleBookingUseCase },
   ],
-  controllers: [BookingController, AvailabilityController, AvailabilityScheduleController],
+  controllers: [BookingController, AvailabilityController, AvailabilityScheduleController, PublishedAvailabilityController],
 })
 export class SchedulingModule {}
