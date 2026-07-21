@@ -11,7 +11,6 @@ import { Reflector } from '@nestjs/core';
 import { jwtVerify } from 'jose';
 import type { FastifyRequest } from 'fastify';
 import { JwksCache } from './jwks.cache.js';
-import { DrizzleService } from '../../shared-kernel/infrastructure/persistence/drizzle.service.js';
 import type { Principal } from '../domain/principal.js';
 import { ResolvePrincipalService } from '../application/resolve-principal.service.js';
 import { IS_PUBLIC_KEY } from './public-endpoint.decorator.js';
@@ -39,7 +38,6 @@ export class AuthplexJwtGuard implements CanActivate {
   constructor(
     private readonly jwksCache: JwksCache,
     private readonly resolvePrincipal: ResolvePrincipalService,
-    private readonly drizzle: DrizzleService,
     private readonly reflector: Reflector,
     private readonly config: ConfigService,
   ) {
@@ -88,17 +86,6 @@ export class AuthplexJwtGuard implements CanActivate {
     }
 
     request.user = principal;
-
-    // For non-SUPER_ADMIN requests, pin the RLS org context on the connection
-    // used for this request's queries. withOrgContext opens a transaction and
-    // calls SET LOCAL so the variable is scoped to that transaction only —
-    // safe with connection pooling (auto-cleared on commit/rollback).
-    // Note: repositories that call drizzle.db directly must be wrapped by
-    // callers who need RLS enforcement (use-cases should call withOrgContext).
-    if (principal.organizationId !== null) {
-      await this.drizzle.withOrgContext(principal.organizationId, async () => {});
-    }
-
     return true;
   }
 

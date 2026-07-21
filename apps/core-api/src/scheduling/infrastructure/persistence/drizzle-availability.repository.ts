@@ -740,10 +740,14 @@ export class DrizzleAvailabilityRepository implements AvailabilityRepositoryPort
   // ── Leave (doctor_leave collapsed into availability) ────────────────────────
 
   async listLeave(params: ListLeaveParams): Promise<LeaveRequestDto[]> {
-    const conditions = [eq(availability.overrideType, 'leave')];
-    if (params.from)          conditions.push(gte(availability.date, params.from));
-    if (params.to)            conditions.push(lte(availability.date, params.to));
-    if (params.leaveStatus)   conditions.push(eq(availability.leaveStatus as never, params.leaveStatus));
+    const conditions = [
+      eq(availability.overrideType, 'leave'),
+      eq(doctorDepartment.organisationId, params.organisationId),
+    ];
+    if (params.from)         conditions.push(gte(availability.date, params.from));
+    if (params.to)           conditions.push(lte(availability.date, params.to));
+    if (params.leaveStatus)  conditions.push(eq(availability.leaveStatus as never, params.leaveStatus));
+    if (params.doctorUserId) conditions.push(eq(user.id, params.doctorUserId));
 
     const rows = await this.drizzle.db
       .selectDistinctOn([availability.leaveGroupId], {
@@ -768,7 +772,6 @@ export class DrizzleAvailabilityRepository implements AvailabilityRepositoryPort
 
     return rows
       .filter(r => r.leaveGroupId !== null)
-      .filter(r => !params.doctorUserId || r.doctorUserId === params.doctorUserId)
       .map(r => this.toLeaveDto(r));
   }
 
@@ -816,6 +819,11 @@ export class DrizzleAvailabilityRepository implements AvailabilityRepositoryPort
   }
 
   async updateLeaveStatus(leaveGroupId: string, organisationId: string, input: UpdateLeaveStatusInput): Promise<LeaveRequestDto | null> {
+    const validDeptIds = this.drizzle.db
+      .select({ id: doctorDepartment.id })
+      .from(doctorDepartment)
+      .where(eq(doctorDepartment.organisationId, organisationId));
+
     const rows = await this.drizzle.db
       .update(availability)
       .set({
@@ -825,7 +833,10 @@ export class DrizzleAvailabilityRepository implements AvailabilityRepositoryPort
         updatedAt:   new Date(),
         updatedBy:   input.updatedByUserId,
       })
-      .where(eq(availability.leaveGroupId, leaveGroupId))
+      .where(and(
+        eq(availability.leaveGroupId, leaveGroupId),
+        inArray(availability.doctorDepartmentId, validDeptIds),
+      ))
       .returning();
 
     if (rows.length === 0) return null;
