@@ -50,6 +50,9 @@ import { REPORTS_REPOSITORY_PORT } from './domain/ports/outbound/reports-reposit
 import { DrizzleReportsRepository } from './infrastructure/persistence/drizzle-reports.repository.js';
 import { ReportsController } from './infrastructure/http/reports.controller.js';
 import { AuditLogController } from './infrastructure/http/audit-log.controller.js';
+import { NOTIFICATION_CONFIG_REPOSITORY_PORT } from './domain/ports/outbound/notification-config-repository.port.js';
+import { DrizzleNotificationConfigRepository } from './infrastructure/persistence/drizzle-notification-config.repository.js';
+import { NotificationConfigController } from './infrastructure/http/notification-config.controller.js';
 
 @Module({
   providers: [
@@ -71,13 +74,14 @@ import { AuditLogController } from './infrastructure/http/audit-log.controller.j
     { provide: AVAILABILITY_REPOSITORY_PORT, useClass: DrizzleAvailabilityRepository },
     { provide: QUEUE_REPOSITORY_PORT,        useClass: DrizzleQueueRepository },
     { provide: STATS_REPOSITORY_PORT,        useClass: DrizzleStatsRepository },
-    { provide: REPORTS_REPOSITORY_PORT,      useClass: DrizzleReportsRepository },
+    { provide: REPORTS_REPOSITORY_PORT,           useClass: DrizzleReportsRepository },
+    { provide: NOTIFICATION_CONFIG_REPOSITORY_PORT, useClass: DrizzleNotificationConfigRepository },
 
     // ── Booking use cases ───────────────────────────────────────────────────
     { provide: BOOK_SLOT_USE_CASE,         useClass: BookSlotUseCase },
     { provide: CANCEL_BOOKING_USE_CASE,    useClass: CancelBookingUseCase },
     { provide: RESCHEDULE_BOOKING_USE_CASE, useClass: RescheduleBookingUseCase },
   ],
-  controllers: [BookingController, AvailabilityController, AvailabilityScheduleController, PublishedAvailabilityController, CalendarController, WalkInController, QueueController, ReceptionCalendarController, DoctorScheduleController, StatsController, ReportsController, AuditLogController],
+  controllers: [BookingController, AvailabilityController, AvailabilityScheduleController, PublishedAvailabilityController, CalendarController, WalkInController, QueueController, ReceptionCalendarController, DoctorScheduleController, StatsController, ReportsController, AuditLogController, NotificationConfigController],
 })
 export class SchedulingModule {}
