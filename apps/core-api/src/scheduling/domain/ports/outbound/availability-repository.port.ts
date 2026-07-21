@@ -102,10 +102,46 @@ export interface GetCalendarParams {
   readonly departmentId?: string;
 }
 
+export interface ReceptionSlotEntry {
+  readonly slotId:         string;
+  readonly date:           Date;
+  readonly startTime:      string;
+  readonly endTime:        string;
+  readonly isAvailable:    boolean;
+  readonly doctorId:       string;
+  readonly doctorName:     string;
+  readonly departmentId:   string | null;
+  readonly departmentName: string | null;
+  // booking fields (null when slot is unbooked)
+  readonly bookingId:      string | null;
+  readonly bookingStatus:  string | null;
+  readonly source:         string | null;
+  readonly concern:        string | null;
+  readonly checkedInAt:    Date | null;
+  readonly isVisited:      boolean | null;
+  // patient fields
+  readonly patientId:      string | null;
+  readonly patientName:    string | null;
+  readonly patientPhone:   string | null;
+  // queue fields (null when not yet checked in)
+  readonly queueEntryId:   string | null;
+  readonly queuePosition:  number | null;
+  readonly queueStatus:    string | null;
+  readonly calledAt:       Date | null;
+}
+
+export interface GetReceptionDayParams {
+  readonly organisationId: string;
+  readonly date:           Date;
+  readonly doctorId?:      string;
+  readonly departmentId?:  string;
+}
+
 export interface AvailabilityRepositoryPort {
   findOpenSlots(params: FindOpenSlotsParams): Promise<OpenSlot[]>;
   findPublishedSlots(params: FindPublishedSlotsParams): Promise<PublishedSlot[]>;
   getCalendarView(params: GetCalendarParams): Promise<CalendarSlotEntry[]>;
+  getReceptionDayView(params: GetReceptionDayParams): Promise<ReceptionSlotEntry[]>;
   listSchedules(organizationId: string, ownerUserId: string): Promise<AvailabilityScheduleDto[]>;
   findSchedule(id: string, organizationId: string): Promise<AvailabilityScheduleDto | null>;
   createSchedule(input: CreateScheduleInput): Promise<Result<AvailabilityScheduleDto, DomainError>>;

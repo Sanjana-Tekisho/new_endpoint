@@ -15,6 +15,8 @@ import type {
   CalendarSlotEntry,
   OpenSlot,
   PublishedSlot,
+  ReceptionSlotEntry,
+  GetReceptionDayParams,
 } from '../../domain/ports/outbound/availability-repository.port.js';
 import { DrizzleService } from '../../../shared-kernel/infrastructure/persistence/drizzle.service.js';
 import {
@@ -25,6 +27,7 @@ import {
   department,
   user,
   patient,
+  queueEntry,
 } from '../../../shared-kernel/infrastructure/persistence/drizzle/schema.js';
 
 // ─── Row types ────────────────────────────────────────────────────────────────
@@ -595,6 +598,82 @@ export class DrizzleAvailabilityRepository implements AvailabilityRepositoryPort
       .where(eq(availability.id, id));
 
     return ok(undefined);
+  }
+
+  // ─── Reception day view ────────────────────────────────────────────────────
+
+  async getReceptionDayView(params: GetReceptionDayParams): Promise<ReceptionSlotEntry[]> {
+    const conditions = [
+      eq(doctorDepartment.organisationId, params.organisationId),
+      eq(availability.date, params.date),
+    ];
+    if (params.doctorId)     conditions.push(eq(doctor.id,     params.doctorId));
+    if (params.departmentId) conditions.push(eq(department.id, params.departmentId));
+
+    const rows = await this.drizzle.db
+      .select({
+        slotId:          availability.id,
+        date:            availability.date,
+        startTime:       availability.startTime,
+        endTime:         availability.endTime,
+        isAvailable:     availability.isAvailable,
+        doctorId:        doctor.id,
+        firstName:       user.firstName,
+        lastName:        user.lastName,
+        departmentId:    department.id,
+        departmentName:  department.name,
+        bookingId:       booking.id,
+        bookingStatus:   booking.status,
+        source:          booking.source,
+        concern:         booking.concern,
+        checkedInAt:     booking.checkedInAt,
+        isVisited:       booking.isVisited,
+        patientId:       patient.id,
+        patientName:     patient.name,
+        patientPhone:    patient.phoneNumber,
+        queueEntryId:    queueEntry.id,
+        queuePosition:   queueEntry.position,
+        queueStatus:     queueEntry.status,
+        calledAt:        queueEntry.calledAt,
+      })
+      .from(availability)
+      .innerJoin(doctorDepartment, eq(availability.doctorDepartmentId, doctorDepartment.id))
+      .innerJoin(doctor,           eq(doctorDepartment.doctorId,       doctor.id))
+      .innerJoin(user,             eq(doctor.userId,                   user.id))
+      .leftJoin(department,        eq(doctorDepartment.departmentId,   department.id))
+      .leftJoin(booking,           and(
+        eq(booking.availabilityId, availability.id),
+        inArray(booking.status, ['pending', 'confirmed', 'no_show']),
+      ))
+      .leftJoin(patient,           eq(booking.patientId,  patient.id))
+      .leftJoin(queueEntry,        eq(queueEntry.bookingId, booking.id))
+      .where(and(...conditions))
+      .orderBy(asc(availability.startTime), asc(doctor.id));
+
+    return rows.map((r) => ({
+      slotId:         r.slotId,
+      date:           r.date,
+      startTime:      r.startTime,
+      endTime:        r.endTime,
+      isAvailable:    r.isAvailable,
+      doctorId:       r.doctorId,
+      doctorName:     [r.firstName, r.lastName].filter(Boolean).join(' '),
+      departmentId:   r.departmentId   ?? null,
+      departmentName: r.departmentName ?? null,
+      bookingId:      r.bookingId      ?? null,
+      bookingStatus:  r.bookingStatus  ?? null,
+      source:         r.source         ?? null,
+      concern:        r.concern        ?? null,
+      checkedInAt:    r.checkedInAt    ?? null,
+      isVisited:      r.isVisited      ?? null,
+      patientId:      r.patientId      ?? null,
+      patientName:    r.patientName    ?? null,
+      patientPhone:   r.patientPhone   ?? null,
+      queueEntryId:   r.queueEntryId   ?? null,
+      queuePosition:  r.queuePosition  ?? null,
+      queueStatus:    r.queueStatus    ?? null,
+      calledAt:       r.calledAt       ?? null,
+    }));
   }
 
   // ─── Unified calendar view ─────────────────────────────────────────────────

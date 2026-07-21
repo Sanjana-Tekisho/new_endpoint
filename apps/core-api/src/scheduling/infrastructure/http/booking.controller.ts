@@ -22,6 +22,8 @@ import { CreateBookingRequestSchema } from './dto/create-booking.request.js';
 import { RescheduleBookingRequestSchema } from './dto/reschedule-booking.request.js';
 import { ListBookingsRequestSchema } from './dto/list-bookings.request.js';
 import type { BookingResponse, BookingSourceResponse, BookingHandoverStatusResponse } from './dto/booking.response.js';
+import type { QueueRepositoryPort } from '../../domain/ports/outbound/queue-repository.port.js';
+import { QUEUE_REPOSITORY_PORT } from '../../domain/ports/outbound/queue-repository.port.js';
 
 @ApiTags('Bookings')
 @ApiBearerAuth()
@@ -39,6 +41,8 @@ export class BookingController {
     private readonly bookingRepo: BookingRepositoryPort,
     @Inject(ConfigService)
     private readonly config: ConfigService,
+    @Inject(QUEUE_REPOSITORY_PORT)
+    private readonly queueRepo: QueueRepositoryPort,
   ) {}
 
   @Post()
@@ -142,7 +146,14 @@ export class BookingController {
   async checkIn(@Req() req: FastifyRequest & { user: Principal }, @Param('id') id: string): Promise<BookingResponse> {
     const result = await this.bookingRepo.checkIn(id, req.user.organizationId!, req.user.userId);
     if (!result.ok) throw mapDomainErrorToHttpException(result.error);
-    return result.value as unknown as BookingResponse;
+
+    // Auto-enqueue: add the patient to today's queue using the appointment date
+    const booking = result.value;
+    const queueDate = new Date(booking.timeRange.startsAt);
+    queueDate.setUTCHours(0, 0, 0, 0);
+    await this.queueRepo.enqueue(booking.id, req.user.organizationId!, queueDate).catch(() => { /* idempotent */ });
+
+    return booking as unknown as BookingResponse;
   }
 
   @Patch(':id/attended')
