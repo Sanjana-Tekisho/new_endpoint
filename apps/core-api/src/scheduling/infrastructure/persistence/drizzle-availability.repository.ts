@@ -138,7 +138,7 @@ export class DrizzleAvailabilityRepository implements AvailabilityRepositoryPort
       .from(booking)
       .where(
         and(
-          eq(booking.status, true),
+          eq(booking.status, 'confirmed'),
           inArray(booking.availabilityId, slotIds),
         ),
       );

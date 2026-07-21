@@ -25,7 +25,10 @@ export const booking = pgTable('booking', {
   source:         varchar('source', { length: 10 })
                     .$type<'voice_agent' | 'whatsapp' | 'chatbot' | 'web' | 'walk_in'>()
                     .notNull(),
-  status:         boolean('status').notNull(),   // true = confirmed, false = cancelled
+  status:         varchar('status', { length: 15 })
+                    .$type<'pending' | 'confirmed' | 'cancelled' | 'no_show' | 'rescheduled'>()
+                    .notNull()
+                    .default('pending'),
   isVisited:      boolean('is_visited').notNull(),
   concern:        varchar('concern',  { length: 255 }),
   remarks:        varchar('remarks',  { length: 500 }),

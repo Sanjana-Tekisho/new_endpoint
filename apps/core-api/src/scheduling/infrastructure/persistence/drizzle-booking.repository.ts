@@ -22,7 +22,7 @@ interface BookingJoinRow {
   bookingId:      string;
   patientId:      string;
   availabilityId: string;
-  bookingStatus:  boolean;
+  bookingStatus:  string;
   bookingSource:  string;
   createdAt:      Date;
   updatedAt:      Date | null;
@@ -50,10 +50,10 @@ function combineDateAndTime(dateVal: Date, timeStr: string): Date {
   return d;
 }
 
-// ─── Helper: map DB boolean to domain BookingStatus ──────────────────────────
+// ─── Helper: map DB varchar to domain BookingStatus ──────────────────────────
 
-function dbStatusToDomain(status: boolean): BookingStatus {
-  return status ? 'CONFIRMED' : 'CANCELLED';
+function dbStatusToDomain(status: string): BookingStatus {
+  return status.toUpperCase() as BookingStatus;
 }
 
 @Injectable()
@@ -222,7 +222,7 @@ export class DrizzleBookingRepository implements BookingRepositoryPort {
           patientId:      b.meetingTypeId,   // placeholder — caller must set to real patient UUID
           availabilityId: b.meetingTypeId,   // meetingTypeId maps to availability_id
           source:         'web',
-          status:         b.status === 'CONFIRMED',
+          status:         b.status.toLowerCase() as 'pending' | 'confirmed' | 'cancelled' | 'no_show' | 'rescheduled',
           isVisited:      false,
           createdAt:      b.createdAt,
           createdBy:      b.hostId,
@@ -255,7 +255,7 @@ export class DrizzleBookingRepository implements BookingRepositoryPort {
     const [updated] = await this.drizzle.db
       .update(booking)
       .set({
-        status:    status === 'CONFIRMED',
+        status:    status.toLowerCase() as 'pending' | 'confirmed' | 'cancelled' | 'no_show' | 'rescheduled',
         updatedAt: new Date(),
       })
       .where(eq(booking.id, id))
