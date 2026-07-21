@@ -13,6 +13,8 @@ export interface AvailabilityScheduleDto {
 }
 
 export type OverrideType = 'leave' | 'training' | 'personal' | 'admin' | 'other';
+export type LeaveType   = 'sick_leave' | 'annual_leave' | 'emergency' | 'conference' | 'other';
+export type LeaveStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
 
 export interface AvailabilityOverrideDto {
   id: string;
@@ -25,6 +27,46 @@ export interface AvailabilityOverrideDto {
   overrideType: OverrideType;
   reason: string | null;
   createdAt: Date;
+}
+
+export interface LeaveRequestDto {
+  leaveGroupId: string;
+  doctorUserId: string;
+  organisationId: string;
+  startDate: Date;
+  endDate: Date;
+  leaveType: LeaveType;
+  reason: string | null;
+  leaveStatus: LeaveStatus;
+  approvedBy: string | null;
+  approvedAt: Date | null;
+  createdAt: Date;
+  createdBy: string;
+}
+
+export interface CreateLeaveInput {
+  doctorUserId: string;
+  organisationId: string;
+  doctorDepartmentId: string;
+  startDate: Date;
+  endDate: Date;
+  leaveType: LeaveType;
+  reason?: string;
+  requestedByUserId: string;
+}
+
+export interface UpdateLeaveStatusInput {
+  leaveStatus: LeaveStatus;
+  approvedByUserId?: string;
+  updatedByUserId: string;
+}
+
+export interface ListLeaveParams {
+  organisationId: string;
+  doctorUserId?: string;
+  leaveStatus?: LeaveStatus;
+  from?: Date;
+  to?: Date;
 }
 
 export interface CreateScheduleInput {
@@ -154,6 +196,10 @@ export interface AvailabilityRepositoryPort {
   listOverrides(organizationId: string, ownerUserId: string): Promise<AvailabilityOverrideDto[]>;
   createOverride(input: CreateOverrideInput): Promise<Result<AvailabilityOverrideDto, DomainError>>;
   deleteOverride(id: string, organizationId: string): Promise<Result<void, DomainError>>;
+  listLeave(params: ListLeaveParams): Promise<LeaveRequestDto[]>;
+  createLeave(input: CreateLeaveInput): Promise<LeaveRequestDto>;
+  updateLeaveStatus(leaveGroupId: string, organisationId: string, input: UpdateLeaveStatusInput): Promise<LeaveRequestDto | null>;
+  cancelLeave(leaveGroupId: string, organisationId: string, updatedByUserId: string): Promise<LeaveRequestDto | null>;
 }
 
 export const AVAILABILITY_REPOSITORY_PORT = Symbol('AvailabilityRepositoryPort');

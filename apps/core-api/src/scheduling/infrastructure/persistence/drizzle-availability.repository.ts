@@ -17,6 +17,10 @@ import type {
   PublishedSlot,
   ReceptionSlotEntry,
   GetReceptionDayParams,
+  LeaveRequestDto,
+  CreateLeaveInput,
+  UpdateLeaveStatusInput,
+  ListLeaveParams,
 } from '../../domain/ports/outbound/availability-repository.port.js';
 import { DrizzleService } from '../../../shared-kernel/infrastructure/persistence/drizzle.service.js';
 import {
@@ -731,6 +735,155 @@ export class DrizzleAvailabilityRepository implements AvailabilityRepositoryPort
       patientName:    r.patientName ?? null,
       bookingStatus:  r.bookingStatus ?? null,
     }));
+  }
+
+  // ── Leave (doctor_leave collapsed into availability) ────────────────────────
+
+  async listLeave(params: ListLeaveParams): Promise<LeaveRequestDto[]> {
+    const conditions = [eq(availability.overrideType, 'leave')];
+    if (params.from)          conditions.push(gte(availability.date, params.from));
+    if (params.to)            conditions.push(lte(availability.date, params.to));
+    if (params.leaveStatus)   conditions.push(eq(availability.leaveStatus as never, params.leaveStatus));
+
+    const rows = await this.drizzle.db
+      .selectDistinctOn([availability.leaveGroupId], {
+        leaveGroupId:   availability.leaveGroupId,
+        doctorUserId:   user.id,
+        organisationId: doctorDepartment.organisationId,
+        date:           availability.date,
+        leaveType:      availability.leaveType,
+        leaveStatus:    availability.leaveStatus,
+        reason:         availability.reason,
+        approvedBy:     availability.approvedBy,
+        approvedAt:     availability.approvedAt,
+        createdAt:      availability.createdAt,
+        createdBy:      availability.createdBy,
+      })
+      .from(availability)
+      .innerJoin(doctorDepartment, eq(availability.doctorDepartmentId, doctorDepartment.id))
+      .innerJoin(doctor,           eq(doctorDepartment.doctorId, doctor.id))
+      .innerJoin(user,             eq(doctor.userId, user.id))
+      .where(and(...conditions))
+      .orderBy(availability.leaveGroupId, asc(availability.date));
+
+    return rows
+      .filter(r => r.leaveGroupId !== null)
+      .filter(r => !params.doctorUserId || r.doctorUserId === params.doctorUserId)
+      .map(r => this.toLeaveDto(r));
+  }
+
+  async createLeave(input: CreateLeaveInput): Promise<LeaveRequestDto> {
+    const leaveGroupId = randomUUID();
+    const dates = this.expandDateRange(input.startDate, input.endDate);
+
+    const rows = await this.drizzle.db.insert(availability).values(
+      dates.map(date => ({
+        id:                 randomUUID(),
+        doctorDepartmentId: input.doctorDepartmentId,
+        date,
+        startTime:          '00:00:00',
+        endTime:            '23:59:00',
+        isAvailable:        false,
+        overrideType:       'leave' as const,
+        reason:             input.reason ?? null,
+        leaveGroupId,
+        leaveType:          input.leaveType,
+        leaveStatus:        'pending' as const,
+        approvedBy:         null,
+        approvedAt:         null,
+        createdAt:          new Date(),
+        createdBy:          input.requestedByUserId,
+        updatedAt:          null,
+        updatedBy:          null,
+      })),
+    ).returning();
+
+    const first = rows[0]!;
+    return {
+      leaveGroupId,
+      doctorUserId:   input.doctorUserId,
+      organisationId: input.organisationId,
+      startDate:      input.startDate,
+      endDate:        input.endDate,
+      leaveType:      first.leaveType!,
+      reason:         first.reason ?? null,
+      leaveStatus:    first.leaveStatus!,
+      approvedBy:     null,
+      approvedAt:     null,
+      createdAt:      first.createdAt,
+      createdBy:      first.createdBy,
+    };
+  }
+
+  async updateLeaveStatus(leaveGroupId: string, organisationId: string, input: UpdateLeaveStatusInput): Promise<LeaveRequestDto | null> {
+    const rows = await this.drizzle.db
+      .update(availability)
+      .set({
+        leaveStatus: input.leaveStatus,
+        approvedBy:  input.approvedByUserId ?? null,
+        approvedAt:  input.approvedByUserId ? new Date() : null,
+        updatedAt:   new Date(),
+        updatedBy:   input.updatedByUserId,
+      })
+      .where(eq(availability.leaveGroupId, leaveGroupId))
+      .returning();
+
+    if (rows.length === 0) return null;
+    const first = rows[0]!;
+    const sorted = [...rows].sort((a, b) => (a.date as Date) > (b.date as Date) ? 1 : -1);
+    return {
+      leaveGroupId,
+      doctorUserId:   input.updatedByUserId,
+      organisationId,
+      startDate:      sorted[0]!.date as Date,
+      endDate:        sorted[sorted.length - 1]!.date as Date,
+      leaveType:      first.leaveType!,
+      reason:         first.reason ?? null,
+      leaveStatus:    first.leaveStatus!,
+      approvedBy:     first.approvedBy ?? null,
+      approvedAt:     first.approvedAt ?? null,
+      createdAt:      first.createdAt,
+      createdBy:      first.createdBy,
+    };
+  }
+
+  async cancelLeave(leaveGroupId: string, organisationId: string, updatedByUserId: string): Promise<LeaveRequestDto | null> {
+    return this.updateLeaveStatus(leaveGroupId, organisationId, {
+      leaveStatus:    'cancelled',
+      updatedByUserId,
+    });
+  }
+
+  private expandDateRange(start: Date, end: Date): Date[] {
+    const dates: Date[] = [];
+    const cur = new Date(start);
+    while (cur <= end) {
+      dates.push(new Date(cur));
+      cur.setDate(cur.getDate() + 1);
+    }
+    return dates;
+  }
+
+  private toLeaveDto(r: {
+    leaveGroupId: string | null; doctorUserId: string; organisationId: string;
+    date: Date; leaveType: string | null; leaveStatus: string | null;
+    reason: string | null; approvedBy: string | null; approvedAt: Date | null;
+    createdAt: Date; createdBy: string;
+  }): LeaveRequestDto {
+    return {
+      leaveGroupId:   r.leaveGroupId!,
+      doctorUserId:   r.doctorUserId,
+      organisationId: r.organisationId,
+      startDate:      r.date,
+      endDate:        r.date,
+      leaveType:      r.leaveType as LeaveRequestDto['leaveType'],
+      reason:         r.reason,
+      leaveStatus:    (r.leaveStatus ?? 'pending') as LeaveRequestDto['leaveStatus'],
+      approvedBy:     r.approvedBy,
+      approvedAt:     r.approvedAt,
+      createdAt:      r.createdAt,
+      createdBy:      r.createdBy,
+    };
   }
 
 }

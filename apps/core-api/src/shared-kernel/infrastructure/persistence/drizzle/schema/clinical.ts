@@ -26,27 +26,6 @@ export const doctorDepartment = pgTable('doctor_department', {
   updatedBy:      uuid('updated_by'),
 });
 
-export const doctorLeave = pgTable('doctor_leave', {
-  id:             uuid('id').primaryKey(),
-  doctorId:       uuid('doctor_id').notNull(),
-  organisationId: uuid('organisation_id').notNull(),
-  startDate:      timestamp('start_date', { withTimezone: false, mode: 'date' }).notNull(),
-  endDate:        timestamp('end_date',   { withTimezone: false, mode: 'date' }).notNull(),
-  leaveType:      varchar('leave_type', { length: 20 })
-                    .$type<'sick_leave' | 'annual_leave' | 'emergency' | 'conference' | 'other'>()
-                    .notNull(),
-  reason:         varchar('reason',    { length: 500 }),
-  status:         varchar('status',    { length: 10 })
-                    .$type<'pending' | 'approved' | 'rejected' | 'cancelled'>()
-                    .notNull()
-                    .default('pending'),
-  approvedBy:     uuid('approved_by'),
-  approvedAt:     tstz('approved_at'),
-  createdAt:      tstz('created_at').notNull(),
-  createdBy:      uuid('created_by').notNull(),
-  updatedAt:      tstz('updated_at'),
-  updatedBy:      uuid('updated_by'),
-});
 
 export const patient = pgTable('patient', {
   id:             uuid('id').primaryKey(),

@@ -12,6 +12,13 @@ export const availability = pgTable('availability', {
   overrideType:       varchar('override_type', { length: 20 })
                         .$type<'leave' | 'training' | 'personal' | 'admin' | 'other'>(),
   reason:             varchar('reason', { length: 500 }),
+  leaveGroupId:       uuid('leave_group_id'),
+  leaveType:          varchar('leave_type', { length: 20 })
+                        .$type<'sick_leave' | 'annual_leave' | 'emergency' | 'conference' | 'other'>(),
+  leaveStatus:        varchar('leave_status', { length: 10 })
+                        .$type<'pending' | 'approved' | 'rejected' | 'cancelled'>(),
+  approvedBy:         uuid('approved_by'),
+  approvedAt:         tstz('approved_at'),
   createdAt:          tstz('created_at').notNull(),
   createdBy:          uuid('created_by').notNull(),
   updatedAt:          tstz('updated_at'),
