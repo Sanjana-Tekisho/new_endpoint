@@ -5,7 +5,6 @@ import {
   UnauthorizedException,
   ForbiddenException,
   Logger,
-  Inject,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
@@ -14,8 +13,7 @@ import type { FastifyRequest } from 'fastify';
 import { JwksCache } from './jwks.cache.js';
 import { DrizzleService } from '../../shared-kernel/infrastructure/persistence/drizzle.service.js';
 import type { Principal } from '../domain/principal.js';
-import type { PrincipalRepositoryPort } from '../domain/ports/outbound/principal-repository.port.js';
-import { PRINCIPAL_REPOSITORY_PORT } from '../domain/ports/outbound/principal-repository.port.js';
+import { ResolvePrincipalService } from '../application/resolve-principal.service.js';
 import { IS_PUBLIC_KEY } from './public-endpoint.decorator.js';
 
 /**
@@ -40,8 +38,7 @@ export class AuthplexJwtGuard implements CanActivate {
 
   constructor(
     private readonly jwksCache: JwksCache,
-    @Inject(PRINCIPAL_REPOSITORY_PORT)
-    private readonly principalRepo: PrincipalRepositoryPort,
+    private readonly resolvePrincipal: ResolvePrincipalService,
     private readonly drizzle: DrizzleService,
     private readonly reflector: Reflector,
     private readonly config: ConfigService,
@@ -83,7 +80,7 @@ export class AuthplexJwtGuard implements CanActivate {
       });
     }
 
-    const principal = await this.principalRepo.resolveFromSub(sub);
+    const principal = await this.resolvePrincipal.fromSub(sub);
     if (!principal) {
       throw new ForbiddenException({
         error: { code: 'FORBIDDEN', message: 'No active membership found for this token' },

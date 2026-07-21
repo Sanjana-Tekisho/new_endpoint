@@ -5,6 +5,7 @@ import { AuthplexJwtGuard } from './infrastructure/authplex-jwt.guard.js';
 import { RbacGuard } from './infrastructure/rbac.guard.js';
 import { PermissionGuard } from './infrastructure/permission.guard.js';
 import { ProvisionUserUseCase } from './application/provision-user.use-case.js';
+import { ResolvePrincipalService } from './application/resolve-principal.service.js';
 import { AuthController } from './infrastructure/http/auth.controller.js';
 import { DrizzlePrincipalRepository } from './infrastructure/persistence/drizzle-principal.repository.js';
 import { DrizzleAuthProvisionRepository } from './infrastructure/persistence/drizzle-auth-provision.repository.js';
@@ -16,6 +17,7 @@ import { AUTH_PROVISION_PORT } from './domain/ports/outbound/auth-provision.port
   providers: [
     JwksCache,
     ProvisionUserUseCase,
+    ResolvePrincipalService,
     { provide: PRINCIPAL_REPOSITORY_PORT, useClass: DrizzlePrincipalRepository },
     { provide: AUTH_PROVISION_PORT, useClass: DrizzleAuthProvisionRepository },
     // Register guards globally via APP_GUARD — order matters:

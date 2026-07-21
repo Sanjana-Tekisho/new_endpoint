@@ -33,7 +33,7 @@ function mockRule() {
 }
 
 function makeReq(): { user: Principal } {
-  return { user: { userId: 'u1', organizationId: 'org-1', role: 'MAINTAINER', subscriptionStatus: 'ACTIVE' } };
+  return { user: { userId: 'u1', organizationId: 'org-1', role: 'MAINTAINER', username: null, email: null } };
 }
 
 describe('NotificationConfigController — unit', () => {

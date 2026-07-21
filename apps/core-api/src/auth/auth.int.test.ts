@@ -8,6 +8,11 @@ import { RequireRoles } from './infrastructure/rbac.guard.js';
 import type { Principal } from './domain/principal.js';
 import supertest from 'supertest';
 
+const adminPrincipal: Principal       = { userId: 'u1', organizationId: 'org-1', role: 'ADMIN',       username: null, email: null };
+const maintainerPrincipal: Principal  = { userId: 'u2', organizationId: 'org-1', role: 'MAINTAINER',  username: null, email: null };
+const superAdminPrincipal: Principal  = { userId: 'u3', organizationId: null,    role: 'SUPER_ADMIN', username: null, email: null };
+const memberPrincipal: Principal      = { userId: 'u4', organizationId: 'org-1', role: 'MEMBER',      username: null, email: null };
+
 // Stub controller to test role enforcement end-to-end
 @Controller('test')
 class TestController {
@@ -48,10 +53,6 @@ describe('RbacGuard — HTTP integration', () => {
   let superAdminApp: NestFastifyApplication;
   let memberApp: NestFastifyApplication;
 
-  const adminPrincipal: Principal = { userId: 'u1', organizationId: 'o1', role: 'ADMIN', subscriptionStatus: 'ACTIVE' };
-  const maintainerPrincipal: Principal = { userId: 'u2', organizationId: 'o1', role: 'MAINTAINER', subscriptionStatus: 'ACTIVE' };
-  const superAdminPrincipal: Principal = { userId: 'u3', organizationId: null, role: 'SUPER_ADMIN', subscriptionStatus: 'ACTIVE' };
-  const memberPrincipal: Principal = { userId: 'u4', organizationId: 'o1', role: 'MEMBER', subscriptionStatus: 'ACTIVE' };
 
   beforeAll(async () => {
     [adminApp, maintainerApp, superAdminApp, memberApp] = await Promise.all([

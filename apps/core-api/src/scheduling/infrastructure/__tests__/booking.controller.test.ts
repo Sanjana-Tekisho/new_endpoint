@@ -42,7 +42,7 @@ function makeBooking(): Booking {
 }
 
 function makeReq(userId = 'u1'): { user: Principal } {
-  return { user: { userId, organizationId: 'org-1', role: 'ADMIN', subscriptionStatus: 'ACTIVE' } };
+  return { user: { userId, organizationId: 'org-1', role: 'MAINTAINER', username: null, email: null } };
 }
 
 const VALID_CREATE = {

@@ -15,8 +15,9 @@ import type { Principal } from '../auth/domain/principal.js';
 import { Module } from '@nestjs/common';
 import supertest from 'supertest';
 
-const MAINTAINER: Principal = { userId: 'u1', organizationId: 'org-1', role: 'MAINTAINER', subscriptionStatus: 'ACTIVE' };
-const MEMBER: Principal = { userId: 'u2', organizationId: 'org-1', role: 'MEMBER', subscriptionStatus: 'ACTIVE' };
+const MAINTAINER: Principal = { userId: 'u1', organizationId: 'org-1', role: 'MAINTAINER', username: null, email: null };
+const MEMBER: Principal     = { userId: 'u2', organizationId: 'org-1', role: 'MEMBER',      username: null, email: null };
+
 
 const mockBooking = {
   id: 'b1', organizationId: 'org-1', hostId: 'h1', meetingTypeId: 'mt1',

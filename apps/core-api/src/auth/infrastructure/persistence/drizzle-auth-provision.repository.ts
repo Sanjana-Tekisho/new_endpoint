@@ -42,7 +42,6 @@ export class DrizzleAuthProvisionRepository implements AuthProvisionPort {
       userId:             row.userId,
       organizationId:     role === 'SUPER_ADMIN' ? null : row.organisationId,
       role,
-      subscriptionStatus: 'ACTIVE',
       username,
       email:              row.email ?? null,
     };
@@ -127,7 +126,6 @@ export class DrizzleAuthProvisionRepository implements AuthProvisionPort {
       userId:             input.sub,
       organizationId:     orgId,
       role:               'ADMIN' as MemberRole,
-      subscriptionStatus: 'ACTIVE',
       username:           input.name,
       email:              input.email,
     };

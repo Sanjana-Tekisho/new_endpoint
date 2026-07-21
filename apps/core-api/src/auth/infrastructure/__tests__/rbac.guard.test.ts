@@ -22,7 +22,6 @@ function makeAdmin(overrides: Partial<Principal> = {}): Principal {
     userId: 'user-1',
     organizationId: 'org-1',
     role: 'ADMIN',
-    subscriptionStatus: 'ACTIVE',
     username: null,
     email: null,
     ...overrides,

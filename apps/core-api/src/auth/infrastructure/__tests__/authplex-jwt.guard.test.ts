@@ -4,7 +4,7 @@ import { Reflector } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import { AuthplexJwtGuard } from '../authplex-jwt.guard.js';
 import type { JwksCache } from '../jwks.cache.js';
-import type { PrincipalRepositoryPort } from '../../domain/ports/outbound/principal-repository.port.js';
+import type { ResolvePrincipalService } from '../../application/resolve-principal.service.js';
 import type { DrizzleService } from '../../../shared-kernel/infrastructure/persistence/drizzle.service.js';
 
 // Deterministic stubs — no network, no wall-clock
@@ -25,9 +25,9 @@ const mockJwksCache = {
   getIssuer: vi.fn().mockReturnValue('https://auth.example.com'),
 } as unknown as JwksCache;
 
-const mockPrincipalRepo = {
-  resolveFromSub: vi.fn(),
-} as unknown as PrincipalRepositoryPort;
+const mockResolvePrincipal = {
+  fromSub: vi.fn(),
+} as unknown as ResolvePrincipalService;
 
 const mockReflector = {
   getAllAndOverride: vi.fn().mockReturnValue(false),
@@ -48,7 +48,7 @@ describe('AuthplexJwtGuard', () => {
     vi.clearAllMocks();
     vi.mocked(mockReflector.getAllAndOverride).mockReturnValue(false);
     vi.mocked(mockConfig.get).mockReturnValue('dhp-api');
-    guard = new AuthplexJwtGuard(mockJwksCache, mockPrincipalRepo, mockDrizzle, mockReflector, mockConfig);
+    guard = new AuthplexJwtGuard(mockJwksCache, mockResolvePrincipal, mockDrizzle, mockReflector, mockConfig);
   });
 
   it('passes through @PublicEndpoint() routes without a token', async () => {
@@ -77,8 +77,8 @@ describe('AuthplexJwtGuard', () => {
   });
 
   it('rejects valid JWT with no active membership', async () => {
-    (mockPrincipalRepo.resolveFromSub as ReturnType<typeof vi.fn>).mockResolvedValue(null);
-    expect(mockPrincipalRepo.resolveFromSub).toBeDefined();
+    (mockResolvePrincipal.fromSub as ReturnType<typeof vi.fn>).mockResolvedValue(null);
+    expect(mockResolvePrincipal.fromSub).toBeDefined();
   });
 
   it('sets req.user with resolved principal on success — tested in integration', () => {

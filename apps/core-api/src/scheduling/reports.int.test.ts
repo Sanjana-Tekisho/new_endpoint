@@ -8,7 +8,8 @@ import { REPORTS_REPOSITORY_PORT } from './domain/ports/outbound/reports-reposit
 import type { Principal } from '../auth/domain/principal.js';
 import supertest from 'supertest';
 
-const PRINCIPAL: Principal = { userId: 'u1', organizationId: 'org-1', role: 'MAINTAINER', subscriptionStatus: 'ACTIVE' };
+const PRINCIPAL: Principal = { userId: 'u1', organizationId: 'org-1', role: 'MAINTAINER', username: null, email: null };
+
 
 const mockDailyReport = {
   date: '2026-07-21',

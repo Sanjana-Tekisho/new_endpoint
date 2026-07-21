@@ -7,7 +7,8 @@ import { NOTIFICATION_CONFIG_REPOSITORY_PORT } from './domain/ports/outbound/not
 import type { Principal } from '../auth/domain/principal.js';
 import supertest from 'supertest';
 
-const PRINCIPAL: Principal = { userId: 'u1', organizationId: 'org-1', role: 'MAINTAINER', subscriptionStatus: 'ACTIVE' };
+const PRINCIPAL: Principal = { userId: 'u1', organizationId: 'org-1', role: 'MAINTAINER', username: null, email: null };
+
 
 const mockChannel = {
   id: 'nc1', organisationId: 'org-1', channel: 'email',

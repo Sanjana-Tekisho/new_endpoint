@@ -41,7 +41,6 @@ export class DrizzlePrincipalRepository implements PrincipalRepositoryPort {
       userId:             row.userId,
       organizationId:     role === 'SUPER_ADMIN' ? null : row.organisationId,
       role,
-      subscriptionStatus: 'ACTIVE',
       username,
       email:              row.email ?? null,
     };
