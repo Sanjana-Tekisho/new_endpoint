@@ -13,6 +13,7 @@ import {
 } from '../../../shared-kernel/infrastructure/persistence/drizzle/schema.js';
 import type { Principal } from '../../domain/principal.js';
 import type { AuthProvisionPort, ProvisionUserInput } from '../../domain/ports/outbound/auth-provision.port.js';
+import { mapRowToPrincipal } from './principal-mapper.js';
 
 @Injectable()
 export class DrizzleAuthProvisionRepository implements AuthProvisionPort {
@@ -37,16 +38,7 @@ export class DrizzleAuthProvisionRepository implements AuthProvisionPort {
 
     if (!row?.userId) return null;
 
-    const role = (row.roleName ?? 'ADMIN') as MemberRole;
-    const username = [row.firstName, row.lastName].filter(Boolean).join(' ').trim() || null;
-
-    return {
-      userId:             row.userId,
-      organizationId:     role === 'SUPER_ADMIN' ? null : row.organisationId,
-      role,
-      username,
-      email:              row.email ?? null,
-    };
+    return mapRowToPrincipal(row);
   }
 
   async createOrgAndUser(input: ProvisionUserInput): Promise<Principal> {

@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { eq, and } from 'drizzle-orm';
-import type { MemberRole } from '../../../organization/domain/model/org-member.js';
 import { DrizzleService } from '../../../shared-kernel/infrastructure/persistence/drizzle.service.js';
 import {
   userRole,
@@ -10,6 +9,7 @@ import {
 } from '../../../shared-kernel/infrastructure/persistence/drizzle/schema.js';
 import type { Principal } from '../../domain/principal.js';
 import type { PrincipalRepositoryPort } from '../../domain/ports/outbound/principal-repository.port.js';
+import { mapRowToPrincipal } from './principal-mapper.js';
 
 @Injectable()
 export class DrizzlePrincipalRepository implements PrincipalRepositoryPort {
@@ -34,15 +34,6 @@ export class DrizzlePrincipalRepository implements PrincipalRepositoryPort {
 
     if (!row?.userId) return null;
 
-    const role = row.roleName as MemberRole;
-    const username = [row.firstName, row.lastName].filter(Boolean).join(' ').trim() || null;
-
-    return {
-      userId:             row.userId,
-      organizationId:     role === 'SUPER_ADMIN' ? null : row.organisationId,
-      role,
-      username,
-      email:              row.email ?? null,
-    };
+    return mapRowToPrincipal(row);
   }
 }

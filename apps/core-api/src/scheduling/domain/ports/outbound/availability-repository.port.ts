@@ -59,6 +59,7 @@ export interface UpdateLeaveStatusInput {
   leaveStatus: LeaveStatus;
   approvedByUserId?: string;
   updatedByUserId: string;
+  doctorUserId: string;
 }
 
 export interface ListLeaveParams {
@@ -199,7 +200,7 @@ export interface AvailabilityRepositoryPort {
   listLeave(params: ListLeaveParams): Promise<LeaveRequestDto[]>;
   createLeave(input: CreateLeaveInput): Promise<LeaveRequestDto>;
   updateLeaveStatus(leaveGroupId: string, organisationId: string, input: UpdateLeaveStatusInput): Promise<LeaveRequestDto | null>;
-  cancelLeave(leaveGroupId: string, organisationId: string, updatedByUserId: string): Promise<LeaveRequestDto | null>;
+  cancelLeave(leaveGroupId: string, organisationId: string, updatedByUserId: string, doctorUserId: string): Promise<LeaveRequestDto | null>;
 }
 
 export const AVAILABILITY_REPOSITORY_PORT = Symbol('AvailabilityRepositoryPort');

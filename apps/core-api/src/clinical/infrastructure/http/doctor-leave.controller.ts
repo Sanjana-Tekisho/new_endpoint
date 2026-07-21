@@ -85,6 +85,7 @@ export class DoctorLeaveController {
   @Patch(':leaveGroupId')
   @RequirePermission(Permission.LEAVE_WRITE.feature, Permission.LEAVE_WRITE.operation)
   async updateStatus(
+    @Param('doctorId') doctorId: string,
     @Param('leaveGroupId') leaveGroupId: string,
     @Body() body: unknown,
     @Req() req: FastifyRequest & { user: Principal },
@@ -96,6 +97,7 @@ export class DoctorLeaveController {
       leaveStatus:      parsed.data.leaveStatus,
       approvedByUserId: parsed.data.approvedByUserId,
       updatedByUserId:  req.user.userId,
+      doctorUserId:     doctorId,
     });
     if (!result) throw new NotFoundException(`Leave group ${leaveGroupId} not found`);
     return result;
@@ -105,10 +107,11 @@ export class DoctorLeaveController {
   @RequirePermission(Permission.LEAVE_WRITE.feature, Permission.LEAVE_WRITE.operation)
   @HttpCode(HttpStatus.OK)
   async cancel(
+    @Param('doctorId') doctorId: string,
     @Param('leaveGroupId') leaveGroupId: string,
     @Req() req: FastifyRequest & { user: Principal },
   ) {
-    const result = await this.availabilityRepo.cancelLeave(leaveGroupId, req.user.organizationId!, req.user.userId);
+    const result = await this.availabilityRepo.cancelLeave(leaveGroupId, req.user.organizationId!, req.user.userId, doctorId);
     if (!result) throw new NotFoundException(`Leave group ${leaveGroupId} not found`);
     return result;
   }

@@ -746,7 +746,7 @@ export class DrizzleAvailabilityRepository implements AvailabilityRepositoryPort
     ];
     if (params.from)         conditions.push(gte(availability.date, params.from));
     if (params.to)           conditions.push(lte(availability.date, params.to));
-    if (params.leaveStatus)  conditions.push(eq(availability.leaveStatus as never, params.leaveStatus));
+    if (params.leaveStatus)  conditions.push(eq(availability.leaveStatus, params.leaveStatus));
     if (params.doctorUserId) conditions.push(eq(user.id, params.doctorUserId));
 
     const rows = await this.drizzle.db
@@ -844,7 +844,7 @@ export class DrizzleAvailabilityRepository implements AvailabilityRepositoryPort
     const sorted = [...rows].sort((a, b) => (a.date as Date) > (b.date as Date) ? 1 : -1);
     return {
       leaveGroupId,
-      doctorUserId:   input.updatedByUserId,
+      doctorUserId:   input.doctorUserId,
       organisationId,
       startDate:      sorted[0]!.date as Date,
       endDate:        sorted[sorted.length - 1]!.date as Date,
@@ -858,10 +858,11 @@ export class DrizzleAvailabilityRepository implements AvailabilityRepositoryPort
     };
   }
 
-  async cancelLeave(leaveGroupId: string, organisationId: string, updatedByUserId: string): Promise<LeaveRequestDto | null> {
+  async cancelLeave(leaveGroupId: string, organisationId: string, updatedByUserId: string, doctorUserId: string): Promise<LeaveRequestDto | null> {
     return this.updateLeaveStatus(leaveGroupId, organisationId, {
-      leaveStatus:    'cancelled',
+      leaveStatus: 'cancelled',
       updatedByUserId,
+      doctorUserId,
     });
   }
 
