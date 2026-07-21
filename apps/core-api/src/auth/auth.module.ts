@@ -6,6 +6,9 @@ import { RbacGuard } from './infrastructure/rbac.guard.js';
 import { PermissionGuard } from './infrastructure/permission.guard.js';
 import { ProvisionUserUseCase } from './application/provision-user.use-case.js';
 import { ResolvePrincipalService } from './application/resolve-principal.service.js';
+import { CheckPermissionService } from './application/check-permission.service.js';
+import { DrizzlePermissionRepository } from './infrastructure/persistence/drizzle-permission.repository.js';
+import { PERMISSION_REPOSITORY_PORT } from './domain/ports/outbound/permission-repository.port.js';
 import { AuthController } from './infrastructure/http/auth.controller.js';
 import { DrizzlePrincipalRepository } from './infrastructure/persistence/drizzle-principal.repository.js';
 import { DrizzleAuthProvisionRepository } from './infrastructure/persistence/drizzle-auth-provision.repository.js';
@@ -18,6 +21,8 @@ import { AUTH_PROVISION_PORT } from './domain/ports/outbound/auth-provision.port
     JwksCache,
     ProvisionUserUseCase,
     ResolvePrincipalService,
+    CheckPermissionService,
+    { provide: PERMISSION_REPOSITORY_PORT, useClass: DrizzlePermissionRepository },
     { provide: PRINCIPAL_REPOSITORY_PORT, useClass: DrizzlePrincipalRepository },
     { provide: AUTH_PROVISION_PORT, useClass: DrizzleAuthProvisionRepository },
     // Register guards globally via APP_GUARD — order matters:

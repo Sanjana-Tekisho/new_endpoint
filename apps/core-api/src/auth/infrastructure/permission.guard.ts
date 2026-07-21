@@ -6,15 +6,9 @@ import {
   SetMetadata,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { eq, and } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import type { Principal } from '../domain/principal.js';
-import { DrizzleService } from '../../shared-kernel/infrastructure/persistence/drizzle.service.js';
-import {
-  permission,
-  rolePermission,
-  userRole,
-} from '../../shared-kernel/infrastructure/persistence/drizzle/schema.js';
+import { CheckPermissionService } from '../application/check-permission.service.js';
 
 export interface PermissionMeta {
   feature: string;
@@ -34,7 +28,7 @@ export const RequirePermission = (
 export class PermissionGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
-    private readonly drizzle: DrizzleService,
+    private readonly checkPermission: CheckPermissionService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -58,24 +52,14 @@ export class PermissionGuard implements CanActivate {
       throw new ForbiddenException({ error: { code: 'FORBIDDEN', message: 'No organisation context' } });
     }
 
-    const [row] = await this.drizzle.db
-      .select({ permissionId: permission.id })
-      .from(permission)
-      .innerJoin(rolePermission, eq(rolePermission.permissionId, permission.id))
-      .innerJoin(userRole, eq(rolePermission.userRoleId, userRole.id))
-      .where(
-        and(
-          eq(userRole.userId,         principal.userId),
-          eq(userRole.organisationId, principal.organizationId),
-          eq(userRole.isActive,       true),
-          eq(rolePermission.isActive, true),
-          eq(permission.feature,      meta.feature),
-          eq(permission.operation,    meta.operation),
-        ),
-      )
-      .limit(1);
+    const allowed = await this.checkPermission.hasPermission({
+      userId:         principal.userId,
+      organizationId: principal.organizationId,
+      feature:        meta.feature,
+      operation:      meta.operation,
+    });
 
-    if (!row) {
+    if (!allowed) {
       throw new ForbiddenException({
         error: {
           code: 'FORBIDDEN',
