@@ -1,4 +1,4 @@
-import { pgTable, uuid, varchar, boolean, date, time, timestamp, index } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, varchar, boolean, date, time, timestamp } from 'drizzle-orm/pg-core';
 
 const tstz = (col: string) => timestamp(col, { withTimezone: true, mode: 'date' });
 
@@ -17,17 +17,6 @@ export const availability = pgTable('availability', {
   updatedAt:          tstz('updated_at'),
   updatedBy:          uuid('updated_by'),
 });
-
-export const slotHold = pgTable('slot_hold', {
-  id:             uuid('id').primaryKey(),
-  availabilityId: uuid('availability_id').notNull(),
-  organisationId: uuid('organisation_id').notNull(),
-  heldByUserId:   uuid('held_by_user_id'),
-  expiresAt:      tstz('expires_at').notNull(),
-  createdAt:      tstz('created_at').notNull(),
-}, (t) => [
-  index('slot_hold_availability_expires_idx').on(t.availabilityId, t.expiresAt),
-]);
 
 export const booking = pgTable('booking', {
   id:             uuid('id').primaryKey(),

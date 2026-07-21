@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { eq, and, asc, desc, gte, lte, inArray, gt } from 'drizzle-orm';
+import { eq, and, asc, desc, gte, lte, inArray } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { ok, err, NotFoundError, ValidationError } from '../../../shared-kernel/domain/result.js';
 import type { Result, DomainError } from '../../../shared-kernel/domain/result.js';
@@ -22,7 +22,6 @@ import {
   doctor,
   department,
   user,
-  slotHold,
 } from '../../../shared-kernel/infrastructure/persistence/drizzle/schema.js';
 
 // ─── Row types ────────────────────────────────────────────────────────────────
@@ -149,10 +148,9 @@ export class DrizzleAvailabilityRepository implements AvailabilityRepositoryPort
         ),
       );
 
-    const bookedIds  = new Set(confirmedBookings.map((b) => b.availabilityId));
-    const heldIds    = await this.activeHeldSlotIds(slotIds);
+    const bookedIds = new Set(confirmedBookings.map((b) => b.availabilityId));
 
-    return slots.filter((s) => !bookedIds.has(s.id) && !heldIds.has(s.id));
+    return slots.filter((s) => !bookedIds.has(s.id));
   }
 
   // ─── Patient-facing published slots ────────────────────────────────────────
@@ -197,10 +195,8 @@ export class DrizzleAvailabilityRepository implements AvailabilityRepositoryPort
       .where(and(eq(booking.status, 'confirmed'), inArray(booking.availabilityId, slotIds)));
     const bookedIds = new Set(booked.map((b) => b.availabilityId));
 
-    const heldIds    = await this.activeHeldSlotIds(slotIds);
-
     return rows
-      .filter((r) => !bookedIds.has(r.slotId) && !heldIds.has(r.slotId))
+      .filter((r) => !bookedIds.has(r.slotId))
       .map((r) => ({
         slotId:     r.slotId,
         date:       r.date,
@@ -598,20 +594,4 @@ export class DrizzleAvailabilityRepository implements AvailabilityRepositoryPort
     return ok(undefined);
   }
 
-  // ─── Private helpers ───────────────────────────────────────────────────────
-
-  private async activeHeldSlotIds(availabilityIds: string[]): Promise<Set<string>> {
-    if (availabilityIds.length === 0) return new Set();
-    const now = new Date();
-    const rows = await this.drizzle.db
-      .select({ availabilityId: slotHold.availabilityId })
-      .from(slotHold)
-      .where(
-        and(
-          inArray(slotHold.availabilityId, availabilityIds),
-          gt(slotHold.expiresAt, now),
-        ),
-      );
-    return new Set(rows.map((r) => r.availabilityId));
-  }
 }

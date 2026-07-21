@@ -36,9 +36,6 @@ import { BookingController } from './infrastructure/http/booking.controller.js';
 import { AvailabilityController } from './infrastructure/http/availability.controller.js';
 import { AvailabilityScheduleController } from './infrastructure/http/availability-schedule.controller.js';
 import { PublishedAvailabilityController } from './infrastructure/http/published-availability.controller.js';
-import { SlotHoldController } from './infrastructure/http/slot-hold.controller.js';
-import { SLOT_HOLD_REPOSITORY_PORT } from './domain/ports/outbound/slot-hold-repository.port.js';
-import { DrizzleSlotHoldRepository } from './infrastructure/persistence/drizzle-slot-hold.repository.js';
 
 @Module({
   providers: [
@@ -59,13 +56,12 @@ import { DrizzleSlotHoldRepository } from './infrastructure/persistence/drizzle-
 
     // ── Availability outbound adapters ──────────────────────────────────────
     { provide: AVAILABILITY_REPOSITORY_PORT, useClass: DrizzleAvailabilityRepository },
-    { provide: SLOT_HOLD_REPOSITORY_PORT,    useClass: DrizzleSlotHoldRepository },
 
     // ── Booking use cases ───────────────────────────────────────────────────
     { provide: BOOK_SLOT_USE_CASE,         useClass: BookSlotUseCase },
     { provide: CANCEL_BOOKING_USE_CASE,    useClass: CancelBookingUseCase },
     { provide: RESCHEDULE_BOOKING_USE_CASE, useClass: RescheduleBookingUseCase },
   ],
-  controllers: [BookingController, AvailabilityController, AvailabilityScheduleController, PublishedAvailabilityController, SlotHoldController],
+  controllers: [BookingController, AvailabilityController, AvailabilityScheduleController, PublishedAvailabilityController],
 })
 export class SchedulingModule {}
