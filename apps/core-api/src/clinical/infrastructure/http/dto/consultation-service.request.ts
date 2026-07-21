@@ -18,10 +18,5 @@ export const UpdateConsultationServiceRequestSchema = z.object({
   departmentId:    z.string().uuid().nullable().optional(),
 });
 
-export const AssignDoctorRequestSchema = z.object({
-  doctorId: z.string().uuid(),
-});
-
 export type CreateConsultationServiceRequest = z.infer<typeof CreateConsultationServiceRequestSchema>;
 export type UpdateConsultationServiceRequest = z.infer<typeof UpdateConsultationServiceRequestSchema>;
-export type AssignDoctorRequest = z.infer<typeof AssignDoctorRequestSchema>;

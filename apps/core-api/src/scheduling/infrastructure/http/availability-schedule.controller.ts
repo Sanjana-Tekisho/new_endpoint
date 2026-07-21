@@ -104,7 +104,12 @@ export class AvailabilityScheduleController {
   async createOverride(@Req() req: FastifyRequest & { user: Principal }, @Body() body: unknown): Promise<OverrideResponse> {
     const parsed = CreateOverrideRequestSchema.safeParse(body);
     if (!parsed.success) throw mapDomainErrorToHttpException({ code: 'VALIDATION_ERROR', message: 'Invalid payload', details: parsed.error.flatten() });
-    const result = await this.repo.createOverride({ ...parsed.data, date: new Date(parsed.data.date), ownerUserId: req.user.userId, organizationId: req.user.organizationId! });
+    const result = await this.repo.createOverride({
+      ...parsed.data,
+      date:           new Date(parsed.data.date),
+      ownerUserId:    req.user.userId,
+      organizationId: req.user.organizationId!,
+    });
     if (!result.ok) throw mapDomainErrorToHttpException(result.error);
     return result.value as unknown as OverrideResponse;
   }

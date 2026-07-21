@@ -12,6 +12,8 @@ export interface AvailabilityScheduleDto {
   updatedAt: Date;
 }
 
+export type OverrideType = 'leave' | 'training' | 'personal' | 'admin' | 'other';
+
 export interface AvailabilityOverrideDto {
   id: string;
   organizationId: string;
@@ -20,6 +22,7 @@ export interface AvailabilityOverrideDto {
   available: boolean;
   startTime: string | null;
   endTime: string | null;
+  overrideType: OverrideType;
   reason: string | null;
   createdAt: Date;
 }
@@ -40,6 +43,7 @@ export interface CreateOverrideInput {
   available: boolean;
   startTime?: string | null;
   endTime?: string | null;
+  overrideType?: OverrideType;
   reason?: string | null;
 }
 

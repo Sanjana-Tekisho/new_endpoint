@@ -15,14 +15,10 @@ import {
   UpsertOperatingHoursBulkRequestSchema,
   CreateClosureRequestSchema,
   ListClosuresRequestSchema,
-  CreateBreakHoursRequestSchema,
-  UpdateBreakHoursRequestSchema,
-  ListBreakHoursRequestSchema,
 } from './dto/operating-hours.request.js';
 import type {
   OperatingHoursResponse,
   LocationClosureResponse,
-  LocationBreakHoursResponse,
 } from './dto/operating-hours.response.js';
 
 @ApiTags('Operating Hours')
@@ -148,96 +144,5 @@ export class OperatingHoursController {
       throw mapDomainErrorToHttpException(new NotFoundError('Closure', closureId));
     }
     await this.repo.deleteClosure(closureId, locationId);
-  }
-
-  // ── Break hours ────────────────────────────────────────────────────────────
-
-  @Get('break-hours')
-  @RequirePermission(Permission.LOCATIONS_READ.feature, Permission.LOCATIONS_READ.operation)
-  @ApiOperation({ summary: 'List break windows for a location (optionally filtered by day)' })
-  @ApiResponse({ status: 200, description: 'Break hours list' })
-  async listBreakHours(
-    @Param('locationId') locationId: string,
-    @Query() query: unknown,
-  ): Promise<LocationBreakHoursResponse[]> {
-    const parsed = ListBreakHoursRequestSchema.safeParse(query);
-    if (!parsed.success) {
-      throw mapDomainErrorToHttpException({
-        code: 'VALIDATION_ERROR',
-        message: 'Invalid query parameters',
-        details: parsed.error.flatten(),
-      });
-    }
-    const rows = await this.repo.listBreakHours(locationId, parsed.data.dayOfWeek);
-    return rows as unknown as LocationBreakHoursResponse[];
-  }
-
-  @Post('break-hours')
-  @RequirePermission(Permission.LOCATIONS_WRITE.feature, Permission.LOCATIONS_WRITE.operation)
-  @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: 'Add a break window to a location schedule (Admin)' })
-  @ApiResponse({ status: 201, description: 'Break window created' })
-  async createBreakHours(
-    @Param('locationId') locationId: string,
-    @Body() body: unknown,
-    @Req() req: FastifyRequest & { user: Principal },
-  ): Promise<LocationBreakHoursResponse> {
-    const parsed = CreateBreakHoursRequestSchema.safeParse(body);
-    if (!parsed.success) {
-      throw mapDomainErrorToHttpException({
-        code: 'VALIDATION_ERROR',
-        message: 'Invalid break hours payload',
-        details: parsed.error.flatten(),
-      });
-    }
-    const row = await this.repo.createBreakHours({
-      organisationId:    locationId,
-      dayOfWeek:         parsed.data.dayOfWeek,
-      startsAt:          parsed.data.startsAt,
-      endsAt:            parsed.data.endsAt,
-      label:             parsed.data.label,
-      requestedByUserId: req.user.userId,
-    });
-    return row as unknown as LocationBreakHoursResponse;
-  }
-
-  @Put('break-hours/:breakId')
-  @RequirePermission(Permission.LOCATIONS_WRITE.feature, Permission.LOCATIONS_WRITE.operation)
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Update a break window (Admin)' })
-  @ApiResponse({ status: 200, description: 'Updated break window' })
-  @ApiResponse({ status: 404, description: 'Break window not found' })
-  async updateBreakHours(
-    @Param('locationId') locationId: string,
-    @Param('breakId')    breakId: string,
-    @Body() body: unknown,
-    @Req() req: FastifyRequest & { user: Principal },
-  ): Promise<LocationBreakHoursResponse> {
-    const parsed = UpdateBreakHoursRequestSchema.safeParse(body);
-    if (!parsed.success) {
-      throw mapDomainErrorToHttpException({
-        code: 'VALIDATION_ERROR',
-        message: 'Invalid break hours payload',
-        details: parsed.error.flatten(),
-      });
-    }
-    const row = await this.repo.updateBreakHours(breakId, locationId, {
-      ...parsed.data,
-      requestedByUserId: req.user.userId,
-    });
-    if (!row) throw mapDomainErrorToHttpException(new NotFoundError('BreakHours', breakId));
-    return row as unknown as LocationBreakHoursResponse;
-  }
-
-  @Delete('break-hours/:breakId')
-  @RequirePermission(Permission.LOCATIONS_WRITE.feature, Permission.LOCATIONS_WRITE.operation)
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Remove a break window from a location schedule (soft delete, Admin)' })
-  @ApiResponse({ status: 204, description: 'Break window removed' })
-  async deleteBreakHours(
-    @Param('locationId') locationId: string,
-    @Param('breakId')    breakId: string,
-  ): Promise<void> {
-    await this.repo.deleteBreakHours(breakId, locationId);
   }
 }

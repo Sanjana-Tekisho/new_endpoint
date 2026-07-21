@@ -19,15 +19,3 @@ export interface LocationClosure {
   closureType: ClosureType;
   createdAt: Date;
 }
-
-export interface LocationBreakHours {
-  id: string;
-  organisationId: string;
-  dayOfWeek: DayOfWeek;
-  startsAt: string;
-  endsAt: string;
-  label: string | null;
-  isActive: boolean;
-  createdAt: Date;
-  updatedAt: Date | null;
-}

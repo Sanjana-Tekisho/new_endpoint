@@ -2,29 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { eq, and } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { DrizzleService } from '../../../shared-kernel/infrastructure/persistence/drizzle.service.js';
-import {
-  consultationService as csTable,
-  doctorConsultationService as dcsTable,
-} from '../../../shared-kernel/infrastructure/persistence/drizzle/schema.js';
+import { consultationService as csTable } from '../../../shared-kernel/infrastructure/persistence/drizzle/schema.js';
 import type {
   ConsultationServiceRepositoryPort,
   CreateConsultationServiceInput,
   UpdateConsultationServiceInput,
-  AssignDoctorInput,
-  DoctorServiceMapping,
 } from '../../domain/ports/outbound/consultation-service-repository.port.js';
 import type { ConsultationService } from '../../domain/model/consultation-service.js';
-
-function toDcsMapping(row: typeof dcsTable.$inferSelect): DoctorServiceMapping {
-  return {
-    id:                    row.id,
-    doctorId:              row.doctorId,
-    consultationServiceId: row.consultationServiceId,
-    organisationId:        row.organisationId,
-    isActive:              row.isActive,
-    createdAt:             row.createdAt,
-  };
-}
 
 function toDomain(row: typeof csTable.$inferSelect): ConsultationService {
   return {
@@ -110,48 +94,5 @@ export class DrizzleConsultationServiceRepository implements ConsultationService
       .update(csTable)
       .set({ isActive: false, updatedAt: new Date(), updatedBy: requestedByUserId })
       .where(and(eq(csTable.id, id), eq(csTable.organisationId, organisationId)));
-  }
-
-  async listDoctorMappings(consultationServiceId: string, organisationId: string): Promise<DoctorServiceMapping[]> {
-    const rows = await this.drizzle.db
-      .select()
-      .from(dcsTable)
-      .where(
-        and(
-          eq(dcsTable.consultationServiceId, consultationServiceId),
-          eq(dcsTable.organisationId, organisationId),
-          eq(dcsTable.isActive, true),
-        ),
-      );
-    return rows.map(toDcsMapping);
-  }
-
-  async assignDoctor(input: AssignDoctorInput): Promise<DoctorServiceMapping> {
-    const [row] = await this.drizzle.db
-      .insert(dcsTable)
-      .values({
-        id:                    randomUUID(),
-        doctorId:              input.doctorId,
-        consultationServiceId: input.consultationServiceId,
-        organisationId:        input.organisationId,
-        isActive:              true,
-        createdAt:             new Date(),
-        createdBy:             input.requestedByUserId,
-      })
-      .returning();
-    return toDcsMapping(row!);
-  }
-
-  async removeDoctor(consultationServiceId: string, doctorId: string, organisationId: string): Promise<void> {
-    await this.drizzle.db
-      .update(dcsTable)
-      .set({ isActive: false })
-      .where(
-        and(
-          eq(dcsTable.consultationServiceId, consultationServiceId),
-          eq(dcsTable.doctorId, doctorId),
-          eq(dcsTable.organisationId, organisationId),
-        ),
-      );
   }
 }

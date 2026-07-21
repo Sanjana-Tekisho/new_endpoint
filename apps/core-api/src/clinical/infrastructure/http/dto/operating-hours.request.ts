@@ -29,33 +29,7 @@ export const ListClosuresRequestSchema = z.object({
   to:   z.string().date().optional(),
 });
 
-export const CreateBreakHoursRequestSchema = z.object({
-  dayOfWeek: z.enum(DAY_OF_WEEK),
-  startsAt:  z.string().regex(TIME_REGEX, 'startsAt must be HH:MM (24-hour)'),
-  endsAt:    z.string().regex(TIME_REGEX, 'endsAt must be HH:MM (24-hour)'),
-  label:     z.string().max(100).optional(),
-}).refine(d => d.startsAt < d.endsAt, {
-  message: 'startsAt must be before endsAt',
-  path: ['startsAt'],
-});
-
-export const UpdateBreakHoursRequestSchema = z.object({
-  startsAt: z.string().regex(TIME_REGEX, 'startsAt must be HH:MM (24-hour)').optional(),
-  endsAt:   z.string().regex(TIME_REGEX, 'endsAt must be HH:MM (24-hour)').optional(),
-  label:    z.string().max(100).nullable().optional(),
-}).refine(
-  d => !(d.startsAt && d.endsAt) || d.startsAt < d.endsAt,
-  { message: 'startsAt must be before endsAt', path: ['startsAt'] },
-);
-
-export const ListBreakHoursRequestSchema = z.object({
-  dayOfWeek: z.enum(DAY_OF_WEEK).optional(),
-});
-
 export type UpsertOperatingHoursRequest = z.infer<typeof UpsertOperatingHoursRequestSchema>;
 export type UpsertOperatingHoursBulkRequest = z.infer<typeof UpsertOperatingHoursBulkRequestSchema>;
 export type CreateClosureRequest = z.infer<typeof CreateClosureRequestSchema>;
 export type ListClosuresRequest = z.infer<typeof ListClosuresRequestSchema>;
-export type CreateBreakHoursRequest = z.infer<typeof CreateBreakHoursRequestSchema>;
-export type UpdateBreakHoursRequest = z.infer<typeof UpdateBreakHoursRequestSchema>;
-export type ListBreakHoursRequest = z.infer<typeof ListBreakHoursRequestSchema>;

@@ -17,6 +17,8 @@ export interface ScheduleResponse {
   updatedAt:     string;
 }
 
+export type OverrideType = 'leave' | 'training' | 'personal' | 'admin' | 'other';
+
 export interface OverrideResponse {
   id:            string;
   organizationId: string;
@@ -25,6 +27,7 @@ export interface OverrideResponse {
   available:     boolean;
   startTime:     string | null;
   endTime:       string | null;
+  overrideType:  OverrideType;
   reason:        string | null;
   createdAt:     string;
 }

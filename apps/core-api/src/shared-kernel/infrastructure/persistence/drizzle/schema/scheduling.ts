@@ -9,6 +9,9 @@ export const availability = pgTable('availability', {
   startTime:          time('start_time').notNull(),
   endTime:            time('end_time').notNull(),
   isAvailable:        boolean('is_available').notNull(),
+  overrideType:       varchar('override_type', { length: 20 })
+                        .$type<'leave' | 'training' | 'personal' | 'admin' | 'other'>(),
+  reason:             varchar('reason', { length: 500 }),
   createdAt:          tstz('created_at').notNull(),
   createdBy:          uuid('created_by').notNull(),
   updatedAt:          tstz('updated_at'),

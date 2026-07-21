@@ -14,10 +14,8 @@ import { CONSULTATION_SERVICE_REPOSITORY_PORT } from '../../domain/ports/outboun
 import {
   CreateConsultationServiceRequestSchema,
   UpdateConsultationServiceRequestSchema,
-  AssignDoctorRequestSchema,
 } from './dto/consultation-service.request.js';
 import type { ConsultationServiceResponse } from './dto/consultation-service.response.js';
-import type { DoctorServiceMapping } from '../../domain/ports/outbound/consultation-service-repository.port.js';
 
 @ApiTags('Consultation Services')
 @ApiBearerAuth()
@@ -115,67 +113,5 @@ export class ConsultationServiceController {
     const existing = await this.repo.findById(id, req.user.organizationId!);
     if (!existing) throw mapDomainErrorToHttpException(new NotFoundError('ConsultationService', id));
     await this.repo.deactivate(id, req.user.organizationId!, req.user.userId);
-  }
-
-  // ── Doctor–service mappings ─────────────────────────────────────────────────
-
-  @Get(':id/doctors')
-  @RequirePermission(Permission.CONSULTATION_SERVICES_READ.feature, Permission.CONSULTATION_SERVICES_READ.operation)
-  @ApiOperation({ summary: 'List doctors assigned to a consultation service' })
-  @ApiResponse({ status: 200, description: 'Doctor mapping list' })
-  @ApiResponse({ status: 404, description: 'Consultation service not found' })
-  async listDoctors(
-    @Req() req: FastifyRequest & { user: Principal },
-    @Param('id') id: string,
-  ): Promise<DoctorServiceMapping[]> {
-    const service = await this.repo.findById(id, req.user.organizationId!);
-    if (!service) throw mapDomainErrorToHttpException(new NotFoundError('ConsultationService', id));
-    return this.repo.listDoctorMappings(id, req.user.organizationId!);
-  }
-
-  @Post(':id/doctors')
-  @RequirePermission(Permission.CONSULTATION_SERVICES_WRITE.feature, Permission.CONSULTATION_SERVICES_WRITE.operation)
-  @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: 'Assign a doctor to a consultation service (Admin)' })
-  @ApiResponse({ status: 201, description: 'Mapping created' })
-  @ApiResponse({ status: 404, description: 'Consultation service not found' })
-  async assignDoctor(
-    @Req() req: FastifyRequest & { user: Principal },
-    @Param('id') id: string,
-    @Body() body: unknown,
-  ): Promise<DoctorServiceMapping> {
-    const service = await this.repo.findById(id, req.user.organizationId!);
-    if (!service) throw mapDomainErrorToHttpException(new NotFoundError('ConsultationService', id));
-
-    const parsed = AssignDoctorRequestSchema.safeParse(body);
-    if (!parsed.success) {
-      throw mapDomainErrorToHttpException({
-        code: 'VALIDATION_ERROR',
-        message: 'Invalid payload',
-        details: parsed.error.flatten(),
-      });
-    }
-    return this.repo.assignDoctor({
-      consultationServiceId: id,
-      doctorId:              parsed.data.doctorId,
-      organisationId:        req.user.organizationId!,
-      requestedByUserId:     req.user.userId,
-    });
-  }
-
-  @Delete(':id/doctors/:doctorId')
-  @RequirePermission(Permission.CONSULTATION_SERVICES_WRITE.feature, Permission.CONSULTATION_SERVICES_WRITE.operation)
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Remove a doctor from a consultation service (Admin)' })
-  @ApiResponse({ status: 204, description: 'Removed' })
-  @ApiResponse({ status: 404, description: 'Consultation service not found' })
-  async removeDoctor(
-    @Req() req: FastifyRequest & { user: Principal },
-    @Param('id') id: string,
-    @Param('doctorId') doctorId: string,
-  ): Promise<void> {
-    const service = await this.repo.findById(id, req.user.organizationId!);
-    if (!service) throw mapDomainErrorToHttpException(new NotFoundError('ConsultationService', id));
-    await this.repo.removeDoctor(id, doctorId, req.user.organizationId!);
   }
 }

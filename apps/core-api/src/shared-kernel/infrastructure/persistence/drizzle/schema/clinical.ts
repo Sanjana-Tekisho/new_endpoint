@@ -26,16 +26,6 @@ export const doctorDepartment = pgTable('doctor_department', {
   updatedBy:      uuid('updated_by'),
 });
 
-export const doctorConsultationService = pgTable('doctor_consultation_service', {
-  id:                    uuid('id').primaryKey(),
-  doctorId:              uuid('doctor_id').notNull(),
-  consultationServiceId: uuid('consultation_service_id').notNull(),
-  organisationId:        uuid('organisation_id').notNull(),
-  isActive:              boolean('is_active').notNull().default(true),
-  createdAt:             tstz('created_at').notNull(),
-  createdBy:             uuid('created_by').notNull(),
-});
-
 export const doctorLeave = pgTable('doctor_leave', {
   id:             uuid('id').primaryKey(),
   doctorId:       uuid('doctor_id').notNull(),
