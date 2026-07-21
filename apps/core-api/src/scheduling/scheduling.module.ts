@@ -26,7 +26,7 @@ import { DrizzleAvailabilityRepository } from './infrastructure/persistence/driz
 import { OutboxEventPublisher } from './infrastructure/messaging/outbox-event-publisher.js';
 import { RedisProvider } from './infrastructure/messaging/redis.provider.js';
 import { RedisRealtimePublisher } from './infrastructure/messaging/redis-realtime-publisher.js';
-import { LogEmailDispatcher } from './infrastructure/email/log-email-dispatcher.js';
+import { SendGridEmailDispatcher } from './infrastructure/email/sendgrid-email-dispatcher.js';
 import { NoOpCalendarProvider } from './infrastructure/calendar/no-op-calendar-provider.js';
 import { NoOpMeetingProvider } from './infrastructure/meeting/no-op-meeting-provider.js';
 import { AesTokenVault } from './infrastructure/vault/aes-token-vault.js';
@@ -56,8 +56,7 @@ import { DrizzleQueueRepository } from './infrastructure/persistence/drizzle-que
     { provide: BOOKING_REPOSITORY_PORT,   useClass: DrizzleBookingRepository },
     { provide: EVENT_PUBLISHER_PORT,      useClass: OutboxEventPublisher },
     { provide: REALTIME_PUBLISHER_PORT,   useClass: RedisRealtimePublisher },
-    // TODO: swap LogEmailDispatcher → SesEmailDispatcher / SendGridEmailDispatcher
-    { provide: EMAIL_DISPATCHER_PORT,     useClass: LogEmailDispatcher },
+    { provide: EMAIL_DISPATCHER_PORT,     useClass: SendGridEmailDispatcher },
     // TODO: swap NoOpCalendarProvider → GoogleCalendarProvider / MicrosoftCalendarProvider
     { provide: CALENDAR_PROVIDER_PORT,    useClass: NoOpCalendarProvider },
     // TODO: swap NoOpMeetingProvider → ZoomMeetingProvider / GoogleMeetProvider

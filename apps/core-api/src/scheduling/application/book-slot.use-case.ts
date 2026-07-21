@@ -13,6 +13,8 @@ import { CLOCK_PORT } from '../../shared-kernel/domain/clock.port.js';
 import type { IdGeneratorPort } from '../../shared-kernel/domain/id-generator.port.js';
 import { ID_GENERATOR_PORT } from '../../shared-kernel/domain/id-generator.port.js';
 import { TimeRange } from '../domain/model/time-range.js';
+import type { EmailDispatcherPort } from '../domain/ports/outbound/email-dispatcher.port.js';
+import { EMAIL_DISPATCHER_PORT } from '../domain/ports/outbound/email-dispatcher.port.js';
 
 @Injectable()
 export class BookSlotUseCase implements BookSlotUseCasePort {
@@ -25,6 +27,8 @@ export class BookSlotUseCase implements BookSlotUseCasePort {
     private readonly clock: ClockPort,
     @Inject(ID_GENERATOR_PORT)
     private readonly idGen: IdGeneratorPort,
+    @Inject(EMAIL_DISPATCHER_PORT)
+    private readonly emailDispatcher: EmailDispatcherPort,
   ) {}
 
   async execute(command: BookSlotCommand): Promise<Result<Booking, DomainError>> {
@@ -58,6 +62,21 @@ export class BookSlotUseCase implements BookSlotUseCasePort {
 
     const saveResult = await this.bookingRepo.save(booking);
     if (!saveResult.ok) return saveResult;
+
+    // Fire-and-forget confirmation email — must not break the booking flow
+    this.emailDispatcher.send({
+      to:           command.guestEmail,
+      subject:      '',
+      templateName: 'booking_confirmation',
+      variables: {
+        guest_name:      command.guestName,
+        clinic_name:     command.organizationId,   // overridden by org-level config in future
+        clinic_address:  '',
+        starts_at:       command.startsAt.toISOString(),
+        booking_id:      booking.id,
+      },
+      organizationId: command.organizationId,
+    }).catch(() => {});
 
     await this.eventPublisher.publish({
       eventType:      BOOKING_EVENTS.CONFIRMED,
