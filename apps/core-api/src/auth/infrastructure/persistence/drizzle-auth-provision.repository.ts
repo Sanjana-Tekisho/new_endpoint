@@ -8,9 +8,12 @@ import {
   role as roleTable,
   organisation,
   user as userTable,
+  permission,
+  rolePermission,
 } from '../../../shared-kernel/infrastructure/persistence/drizzle/schema.js';
 import type { Principal } from '../../domain/principal.js';
 import type { AuthProvisionPort, ProvisionUserInput } from '../../domain/ports/outbound/auth-provision.port.js';
+import { mapRowToPrincipal } from './principal-mapper.js';
 
 @Injectable()
 export class DrizzleAuthProvisionRepository implements AuthProvisionPort {
@@ -35,16 +38,7 @@ export class DrizzleAuthProvisionRepository implements AuthProvisionPort {
 
     if (!row?.userId) return null;
 
-    const role = (row.roleName ?? 'ADMIN') as MemberRole;
-    const username = [row.firstName, row.lastName].filter(Boolean).join(' ').trim() || null;
-
-    return {
-      userId:             row.userId,
-      organizationId:     role === 'SUPER_ADMIN' ? null : row.organisationId,
-      role,
-      username,
-      email:              row.email ?? null,
-    };
+    return mapRowToPrincipal(row);
   }
 
   async createOrgAndUser(input: ProvisionUserInput): Promise<Principal> {
@@ -111,8 +105,9 @@ export class DrizzleAuthProvisionRepository implements AuthProvisionPort {
       }).onConflictDoNothing();
 
       // 4. Assign the ADMIN role via user_role.
+      const userRoleId = randomUUID();
       await tx.insert(userRole).values({
-        id:             randomUUID(),
+        id:             userRoleId,
         userId:         input.sub,
         roleId:         adminRoleId!,
         organisationId: orgId,
@@ -120,6 +115,21 @@ export class DrizzleAuthProvisionRepository implements AuthProvisionPort {
         createdAt:      now,
         createdBy:      input.sub,
       });
+
+      // 5. Grant all seeded permissions to the new user_role.
+      const allPermissions = await tx.select({ id: permission.id }).from(permission);
+      if (allPermissions.length > 0) {
+        await tx.insert(rolePermission).values(
+          allPermissions.map(p => ({
+            id:           randomUUID(),
+            permissionId: p.id,
+            userRoleId,
+            isActive:     true,
+            createdAt:    now,
+            createdBy:    input.sub,
+          })),
+        );
+      }
     });
 
     return {

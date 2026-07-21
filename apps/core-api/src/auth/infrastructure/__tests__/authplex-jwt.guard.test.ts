@@ -5,7 +5,6 @@ import { ConfigService } from '@nestjs/config';
 import { AuthplexJwtGuard } from '../authplex-jwt.guard.js';
 import type { JwksCache } from '../jwks.cache.js';
 import type { ResolvePrincipalService } from '../../application/resolve-principal.service.js';
-import type { DrizzleService } from '../../../shared-kernel/infrastructure/persistence/drizzle.service.js';
 
 // Deterministic stubs — no network, no wall-clock
 
@@ -33,10 +32,6 @@ const mockReflector = {
   getAllAndOverride: vi.fn().mockReturnValue(false),
 } as unknown as Reflector;
 
-const mockDrizzle = {
-  withOrgContext: vi.fn().mockResolvedValue(undefined),
-} as unknown as DrizzleService;
-
 const mockConfig = {
   get: vi.fn().mockReturnValue('dhp-api'),
 } as unknown as ConfigService;
@@ -48,7 +43,7 @@ describe('AuthplexJwtGuard', () => {
     vi.clearAllMocks();
     vi.mocked(mockReflector.getAllAndOverride).mockReturnValue(false);
     vi.mocked(mockConfig.get).mockReturnValue('dhp-api');
-    guard = new AuthplexJwtGuard(mockJwksCache, mockResolvePrincipal, mockDrizzle, mockReflector, mockConfig);
+    guard = new AuthplexJwtGuard(mockJwksCache, mockResolvePrincipal, mockReflector, mockConfig);
   });
 
   it('passes through @PublicEndpoint() routes without a token', async () => {

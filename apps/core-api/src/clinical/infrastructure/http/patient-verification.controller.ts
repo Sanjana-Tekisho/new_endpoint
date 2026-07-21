@@ -1,4 +1,4 @@
-import { Controller, Post, Param, Body, Inject, HttpCode, HttpStatus, BadRequestException } from '@nestjs/common';
+import { Controller, Post, Param, Body, Inject, HttpCode, HttpStatus, BadRequestException, Logger } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { createHash } from 'node:crypto';
 import { RequirePermission } from '../../../auth/infrastructure/permission.guard.js';
@@ -11,6 +11,8 @@ import type { SendOtpResponse, ConfirmOtpResponse } from './dto/patient-verifica
 @ApiBearerAuth()
 @Controller('api/v1/patients/:patientId/verify')
 export class PatientVerificationController {
+  private readonly logger = new Logger(PatientVerificationController.name);
+
   constructor(
     @Inject(PATIENT_VERIFICATION_REPOSITORY_PORT)
     private readonly verificationRepo: PatientVerificationRepositoryPort,
@@ -37,8 +39,7 @@ export class PatientVerificationController {
 
     const record = await this.verificationRepo.createOtp(patientId, phoneNumber, otpHash);
 
-    // No-op sender — log OTP to console
-    console.log(`[OTP] patient=${patientId} otp=${otp}`);
+    this.logger.log(`OTP sent for patient ${patientId}`);
 
     return {
       message:   'OTP sent',

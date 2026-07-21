@@ -37,10 +37,7 @@ export class DoctorController {
       });
     }
 
-    const organisationId = parsed.data.organisationId ?? req.user.organizationId;
-    if (!organisationId) {
-      throw mapDomainErrorToHttpException({ code: 'VALIDATION_ERROR', message: 'organisationId is required' });
-    }
+    const organisationId = req.user.organizationId!;
 
     const doctors = await this.doctorRepo.list({ organisationId, departmentId: parsed.data.departmentId });
     return doctors as unknown as DoctorResponse[];
