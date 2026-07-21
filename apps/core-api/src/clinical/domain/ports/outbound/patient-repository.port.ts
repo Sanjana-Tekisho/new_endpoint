@@ -36,6 +36,7 @@ export interface PatientRepositoryPort {
   findById(id: string, organisationId: string): Promise<Patient | null>;
   update(id: string, organisationId: string, input: UpdatePatientInput): Promise<Patient | null>;
   listByOrg(filter: ListPatientsFilter): Promise<Patient[]>;
+  search(organisationId: string, q: string, limit?: number): Promise<Patient[]>;
   findDuplicates(organisationId: string, phoneNumber: string, email: string): Promise<DuplicateMatch[]>;
   listAppointments(patientId: string, organisationId: string, filter: ListAppointmentsFilter): Promise<PatientAppointment[]>;
 }

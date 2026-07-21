@@ -139,6 +139,26 @@ export class PatientController {
     return patients.map(toPatientResponse);
   }
 
+  // GET /api/v1/patients/search — must be declared BEFORE /:id
+  @Get('search')
+  @RequirePermission(Permission.PATIENTS_READ.feature, Permission.PATIENTS_READ.operation)
+  @ApiOperation({ summary: 'Search patients by name, phone or email (max 20 results)' })
+  @ApiResponse({ status: 200, description: 'Matching patients' })
+  async search(
+    @Req() req: FastifyRequest & { user: Principal },
+    @Query('q') q: string,
+  ): Promise<PatientResponse[]> {
+    if (!q || q.trim().length < 2) {
+      throw mapDomainErrorToHttpException({
+        code:    'VALIDATION_ERROR',
+        message: 'q must be at least 2 characters',
+      });
+    }
+
+    const patients = await this.patientRepo.search(req.user.organizationId!, q.trim());
+    return patients.map(toPatientResponse);
+  }
+
   // GET /api/v1/patients/check-duplicates — must be declared BEFORE /:id
   @Get('check-duplicates')
   @RequirePermission(Permission.PATIENTS_READ.feature, Permission.PATIENTS_READ.operation)

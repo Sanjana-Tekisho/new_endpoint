@@ -185,6 +185,28 @@ export class DrizzlePatientRepository implements PatientRepositoryPort {
     return rows.map((r) => toDomain(r as PatientRow));
   }
 
+  // ─── search ──────────────────────────────────────────────────────────────────
+
+  async search(organisationId: string, q: string, limit = 20): Promise<Patient[]> {
+    const term = '%' + q.toLowerCase() + '%';
+    const rows = await this.drizzle.db
+      .select()
+      .from(patient)
+      .where(
+        and(
+          eq(patient.organisationId, organisationId),
+          or(
+            sql`lower(${patient.name}) like ${term}`,
+            sql`lower(${patient.email}) like ${term}`,
+            sql`lower(${patient.phoneNumber}) like ${term}`,
+          ),
+        ),
+      )
+      .limit(limit);
+
+    return rows.map((r) => toDomain(r as PatientRow));
+  }
+
   // ─── findDuplicates ──────────────────────────────────────────────────────────
 
   async findDuplicates(organisationId: string, phoneNumber: string, email: string): Promise<DuplicateMatch[]> {
