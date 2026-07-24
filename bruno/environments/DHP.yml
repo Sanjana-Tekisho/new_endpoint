@@ -1,0 +1,18 @@
+name: DHP
+variables:
+  - name: baseUrl
+    value: http://localhost:3000
+  - name: bookingId
+    value: b40b949d-20e4-4fef-8e5e-b994ca269b52
+  - name: meetingTypeId
+    value: b6eb2179-150c-4cb2-ba3d-a53ab3d9a9e6
+  - name: organizationId
+    value: ""
+  - name: memberId
+    value: ""
+  - name: hostId
+    value: 7e8113e0-3e9c-4e4d-8dc6-fcb4efcea22b
+  - name: scheduleId
+    value: a59bbf68-7991-49b5-b3d2-f01156403066
+  - secret: true
+    name: token

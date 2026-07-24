@@ -1,0 +1,7 @@
+info:
+  name: Patient consent
+  type: folder
+  seq: 24
+
+request:
+  auth: inherit

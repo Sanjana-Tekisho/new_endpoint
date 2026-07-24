@@ -1,0 +1,7 @@
+info:
+  name: Doctor schedule
+  type: folder
+  seq: 14
+
+request:
+  auth: inherit

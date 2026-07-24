@@ -1,0 +1,22 @@
+info:
+  name: provision
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{baseUrl}}/auth/provision"
+  auth:
+    type: bearer
+    token: "{{token}}"
+
+runtime:
+  variables:
+    - name: token
+      value: eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImI0YjZlMmNhLTlkYzUtNDZjOC1hMmIyLTFjYmE3YzE1MTgxYSJ9.eyJpc3MiOiJodHRwOi8vbG9jYWxob3N0OjgwODAiLCJzdWIiOiI3ZTgxMTNlMC0zZTljLTRlNGQtOGRjNi1mY2I0ZWZjZWEyMmIiLCJhdWQiOlsiZGhwLXdlYiJdLCJleHAiOjE3ODQ0NjE4MzAsImlhdCI6MTc4NDQ1ODIzMCwianRpIjoiYjRlMjIzMDQtM2Q2Yi00N2Y5LTlkOWItZGMwZGJmM2MxZDI2IiwidGlkIjoiNGFhMjY3MGMtMmE1MC01ODUxLWE0ZTQtZjQ5MzFlNmY0OWU1IiwidHYiOjF9.VxPqzwB-RL0rUSrDR5730rt-UAsPM-TSj38-g5pWphmCXiTJ3DpEUb82YLPrTt4IpEEn5Zl5oXd5ZMmt7-WW79Q6v2W3jxdn9CmCnpPR337MUxQ1Cg38OCLEXaqFBKzcqrjWi1QH4oiFhEI4yIWhI1olbnhJ-9MrkeFA-uipHH8H5-pj27zYx2dXC3mGjMsv9_i6t9zgWEYepc7SX-FYDFRDkyrMRhW7Q4LcdIdFJp8Vp1p0PLwcc-aI9RnJXZyOVnpLHxCBlufGB8mzhwpm_px5D1JF6XDTCKvq4NsXgUUs33JNMUd0cnt0TCMNimsIGWMFQTmPS3aDdb26q1q2Dw
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

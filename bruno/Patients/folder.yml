@@ -1,0 +1,7 @@
+info:
+  name: Patients
+  type: folder
+  seq: 23
+
+request:
+  auth: inherit
